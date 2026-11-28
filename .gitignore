@@ -1,0 +1,53 @@
+# Unity generated
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]serSettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# IDE and editor state
+.vs/
+.idea/
+.fleet/
+.vscode/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.opendb
+*.db
+
+# OS metadata
+*.DS_Store
+[Tt]humbs.db
+ehthumbs.db
+[Dd]esktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Local development tools and generated captures
+.agents/
+.ai_sync/
+.hallmark/
+.playwright-cli/
+.pnpm-store/
+skills-lock.json
+output/
+node_modules/
+dist/
+coverage/
+.vite/
+**/.utmp/
