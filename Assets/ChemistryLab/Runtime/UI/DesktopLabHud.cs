@@ -68,6 +68,8 @@ namespace ChemistryLab.Desktop
         private Coroutine transientAnimation;
         private bool inspectorVisible;
         private bool vesselAimed;
+        private TitrationSession displayedTitrationSession;
+        private double displayedTitrationPH = 7d;
         private bool settingsReturnToMainMenu;
         private GameObject touchControlsRoot;
         private bool touchControlsEnabled;
@@ -447,14 +449,30 @@ namespace ChemistryLab.Desktop
             }
         }
 
-        public void SetTitrationDisplay(TitrationSession session, double pH)
+        public void SetTitrationDisplay(TitrationSession session, double pH, bool refreshLabels = false)
         {
+            var updateLabels = displayedTitrationSession != session || refreshLabels;
+            displayedTitrationSession = session;
+            displayedTitrationPH = pH;
+            if (updateLabels)
+            {
+                SetButtonLabel("Touch Collect Button",
+                    session == null ? "C · THU HỒI" : "C · DỌN CỐC",
+                    session == null ? "C · COLLECT" : "C · CLEAR VESSEL");
+                SetButtonLabel("Inspector Collect Button",
+                    session == null ? "THU HỒI" : "DỌN CỐC",
+                    session == null ? "COLLECT" : "CLEAR VESSEL");
+                if (vesselAimed)
+                {
+                    UpdateSecondaryControls();
+                }
+            }
             if (burettePanel == null || titrationResultPanel == null)
             {
                 return;
             }
 
-            var active = session != null && !session.EndpointReached;
+            var active = session != null;
             var complete = session != null && session.EndpointReached;
             burettePanel.SetActive(active);
             titrationResultPanel.SetActive(complete);
@@ -610,22 +628,27 @@ namespace ChemistryLab.Desktop
         public void SetVessel(
             IReadOnlyList<VesselAddition> additions,
             ReactionOutcome outcome,
-            LabStation station)
+            LabStation station,
+            bool titration = false)
         {
             if (vesselTitleText == null || outcome == null)
             {
                 return;
             }
 
-            vesselTitleText.text = LabLocalization.IsEnglish
-                ? LocalizeReactionStatus(outcome.Status)
-                : outcome.Title;
-            if (outcome.ProductCollected)
+            vesselTitleText.text = titration
+                ? LabLocalization.Text("CHUẨN ĐỘ HCl", "HCl TITRATION")
+                : LabLocalization.IsEnglish
+                    ? LocalizeReactionStatus(outcome.Status)
+                    : outcome.Title;
+            if (!titration && outcome.ProductCollected)
                 vesselTitleText.text = LabLocalization.Text("Đã thu · cần dọn bình", "Collected · cleanup required");
-            vesselEquationText.text = outcome.Equation;
+            vesselEquationText.text = titration
+                ? LabLocalization.Text("CHUẨN ĐỘ HCl BẰNG NaOH", "HCl TITRATION WITH NaOH")
+                : outcome.Equation;
 
             var builder = new StringBuilder();
-            if (outcome.ReactionCommitted)
+            if (outcome.ReactionCommitted && !titration)
             {
                 builder.Append(LabLocalization.Text("PHẢN ỨNG ĐÃ GHI NHẬN · KHÔNG LẶP LẠI\n", "REACTION COMMITTED · NO REPLAY\n"));
                 builder.Append(outcome.ProductCollected
@@ -641,7 +664,7 @@ namespace ChemistryLab.Desktop
             }
             builder.Append(LabLocalization.Text("VỊ TRÍ\n", "LOCATION\n"));
             builder.Append(DesktopLabGame.ZoneLabel(station));
-            builder.Append(outcome.ReactionCommitted
+            builder.Append(outcome.ReactionCommitted && !titration
                 ? LabLocalization.Text("\n\nLỊCH SỬ ĐẦU VÀO\n", "\n\nRECORDED INPUTS\n")
                 : LabLocalization.Text("\n\nTHÀNH PHẦN\n", "\n\nCONTENTS\n"));
             if (additions == null || additions.Count == 0)
@@ -678,7 +701,13 @@ namespace ChemistryLab.Desktop
             builder.Append(LabLocalization.Text("\nXÚC TÁC\n", "\nCATALYST\n"));
             builder.Append(LocalizeCatalyst(outcome.CatalystSummary));
 
-            if (outcome.Status == ReactionStatus.Reaction)
+            if (titration)
+            {
+                builder.Append(LabLocalization.Text(
+                    "\n\nBÌNH CHUẨN ĐỘ\nNhấn C để dọn bình; không có sản phẩm để thu.",
+                    "\n\nTITRATION VESSEL\nPress C to clear; no product is available to collect."));
+            }
+            else if (outcome.Status == ReactionStatus.Reaction)
             {
                 var limiting = RuntimeChemicalRegistry.GetChemical(outcome.LimitingChemicalId);
                 builder.Append(LabLocalization.Text("\nNGUỒN MÔ PHỎNG\n", "\nSIMULATION SOURCE\n"));
@@ -948,6 +977,7 @@ namespace ChemistryLab.Desktop
                     ? "LANGUAGE · ENGLISH"
                     : "NGÔN NGỮ · TIẾNG VIỆT";
             }
+            SetTitrationDisplay(displayedTitrationSession, displayedTitrationPH, true);
         }
 
         public void SetAccessibilityState(bool reducedMotion)
@@ -1416,7 +1446,7 @@ namespace ChemistryLab.Desktop
 
             titrationResultPanel = CreatePanel("Titration Result Card", parent,
                 new Vector2(.5f, 0f), new Vector2(.5f, 0f), new Vector2(.5f, 0f),
-                new Vector2(-210f, 168f), new Vector2(210f, 248f),
+                new Vector2(-210f, 254f), new Vector2(210f, 334f),
                 LabTheme.WithAlpha(LabTheme.UiCard, .97f));
             AddOutline(titrationResultPanel, LabTheme.WithAlpha(LabTheme.UiEquation, .52f), new Vector2(1f, -1f));
             titrationResultText = CreateText("Titration Result", titrationResultPanel.transform,
@@ -1434,13 +1464,30 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
-            secondaryControlsText.text = vesselAimed
-                ? LabLocalization.Text(
+            if (vesselAimed && displayedTitrationSession != null)
+            {
+                secondaryControlsText.text = LabLocalization.Text(
+                    "V DỮ LIỆU · N CHUẨN ĐỘ · T NHỎ/GIỮ · C DỌN · ESC",
+                    "V DATA · N TITRATE · T TAP/HOLD · C CLEAR · ESC");
+            }
+            else if (vesselAimed)
+            {
+                secondaryControlsText.text = LabLocalization.Text(
                     "V DỮ LIỆU · BS CẤT · PG NHIỆT · C THU · N CHUẨN ĐỘ · T NHỎ/GIỮ · ESC",
-                    "V DATA · BS STOW · PG HEAT · C COLLECT · N TITRATE · T TAP/HOLD · ESC")
-                : LabLocalization.Text(
+                    "V DATA · BS STOW · PG HEAT · C COLLECT · N TITRATE · T TAP/HOLD · ESC");
+            }
+            else if (displayedTitrationSession != null)
+            {
+                secondaryControlsText.text = LabLocalization.Text(
+                    "V PHÂN TÍCH   BS CẤT MẪU   PG NHIỆT   C DỌN CỐC   ESC DỪNG",
+                    "V INSPECT   BS STOW   PG HEAT   C CLEAR VESSEL   ESC PAUSE");
+            }
+            else
+            {
+                secondaryControlsText.text = LabLocalization.Text(
                     "V PHÂN TÍCH   BACKSPACE CẤT MẪU   PG↑/↓ NHIỆT   C THU   ESC DỪNG",
                     "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE");
+            }
             secondaryControlsText.fontSize = vesselAimed ? 12 : 14;
         }
 

@@ -56,6 +56,11 @@ namespace ChemistryLab.Desktop
         private ReactionOutcome currentOutcome;
         private TitrationSession titrationSession;
         private LabStation titrationStation;
+        private GameObject titrationBurette;
+        private Transform titrationBuretteLiquid;
+        private Transform titrationDrop;
+        private float titrationDispenseUntil;
+        private float titrationDropCycleStarted;
         private LabSafetySystem labSafety;
         private int starterChemicalCount;
         private int proceduralReferencePropCount;
@@ -267,6 +272,7 @@ namespace ChemistryLab.Desktop
         {
             if (Time.timeScale <= 0f) return;
             foreach (var visual in vesselVisuals.Values) UpdateVesselPresentation(visual);
+            UpdateTitrationDrop();
         }
 
         private void UpdateVesselPresentation(VesselVisual visual)
@@ -613,6 +619,7 @@ namespace ChemistryLab.Desktop
                 }
                 candidate[candidate.Count - 1] = new VesselAddition(stagedChemical.Id, consumed);
             }
+            var endedTitration = titrationSession != null;
             ClearTitrationSession();
             additions.Add(candidate[candidate.Count - 1]);
             stagedSamples.Remove(station);
@@ -642,10 +649,19 @@ namespace ChemistryLab.Desktop
                     + LabLocalization.Text(" từ khay.", " from the tray."),
                     nextOutcome.Status == ReactionStatus.Blocked);
             }
+            if (endedTitration && !committedNow)
+            {
+                RefreshGuidance();
+            }
         }
 
         public bool CanCollectProduct(LabStation station)
         {
+            if (titrationSession != null && titrationStation == station)
+            {
+                return false;
+            }
+
             List<VesselAddition> additions;
             ReactionEnvironment environment;
             if (!vesselAdditions.TryGetValue(station, out additions)
@@ -673,6 +689,20 @@ namespace ChemistryLab.Desktop
 
             if (!EnsureCanOperateVesselStation(station, "thu sản phẩm"))
             {
+                return;
+            }
+
+            if (titrationSession != null && titrationStation == station)
+            {
+                ClearTitrationSession();
+                additions.Clear();
+                GetVesselLifecycle(station).Reset();
+                environment.Reset(BaselineTemperatureC, .100d);
+                currentVesselStation = station;
+                RefreshVesselVisual(station);
+                RefreshOutcome(station);
+                hud.ShowVesselSection();
+                RefreshGuidance();
                 return;
             }
 
@@ -834,8 +864,10 @@ namespace ChemistryLab.Desktop
                 "hydrochloric-acid", analyteMolarity * .025d * analyte.MolarMass));
             titrationSession = new TitrationSession(analyteMolarity);
             titrationStation = currentVesselStation = station;
+            CreateTitrationBurette(station);
             RefreshVesselVisual(station);
             RefreshOutcome(station);
+            RefreshGuidance();
             hud.ShowVesselSection();
             hud.ShowTransient(LabLocalization.Text(
                 "Chuẩn độ HCl đã bắt đầu · nhấn/giữ T để nhỏ NaOH.",
@@ -844,8 +876,7 @@ namespace ChemistryLab.Desktop
 
         public bool IsTitrationActive(LabStation station)
         {
-            return titrationSession != null && !titrationSession.EndpointReached
-                && titrationStation == station;
+            return titrationSession != null && titrationStation == station;
         }
 
         public void DispenseTitrant(double ml)
@@ -891,17 +922,23 @@ namespace ChemistryLab.Desktop
                 additions.Add(new VesselAddition("sodium-hydroxide", titrantGrams));
             }
             environment.Dilute(dispensedMl / 1000d);
-            RefreshVesselVisual(titrationStation);
+            UpdateTitrationBuretteLevel();
+            if (!LabAccessibility.ReducedMotion)
+            {
+                titrationDispenseUntil = Time.time + .12f;
+                if (titrationDrop != null && !titrationDrop.gameObject.activeSelf)
+                {
+                    titrationDropCycleStarted = Time.time;
+                    titrationDrop.gameObject.SetActive(true);
+                }
+            }
+            var endpointWasReached = session.EndpointReached;
             RefreshOutcome(titrationStation, true);
+            RefreshVesselVisual(titrationStation);
             session.Observe(currentOutcome.EstimatedPH);
-            if (session.EndpointReached)
+            if (!endpointWasReached && session.EndpointReached)
             {
                 RefreshOutcome(titrationStation);
-                hud.ShowTransient(LabLocalization.Text(
-                    "Punto finale · ", "Endpoint · ")
-                    + session.EndpointReadingMl.ToString("0.00") + " mL · "
-                    + session.ResultMolarity.ToString("0.000") + " M · "
-                    + session.PercentError.ToString("0.0") + "% error");
             }
         }
 
@@ -1002,11 +1039,89 @@ namespace ChemistryLab.Desktop
 
             var previousStation = titrationStation;
             titrationSession = null;
+            if (titrationBurette != null)
+            {
+                titrationBurette.SetActive(false);
+                Destroy(titrationBurette);
+                titrationBurette = null;
+                titrationBuretteLiquid = null;
+                titrationDrop = null;
+            }
             if (hud != null)
             {
                 hud.SetTitrationDisplay(null, 7d);
             }
             RefreshVesselVisual(previousStation);
+        }
+
+        private void CreateTitrationBurette(LabStation station)
+        {
+            VesselVisual visual;
+            if (!vesselVisuals.TryGetValue(station, out visual) || visual.Root == null)
+            {
+                return;
+            }
+
+            titrationBurette = new GameObject("Titration Burette");
+            titrationBurette.transform.SetParent(visual.Root, false);
+            titrationBurette.transform.localPosition = new Vector3(0f, .845f, 0f);
+            var glass = GetMaterial("TitrationBuretteGlass", new Color(.78f, .92f, .96f, .20f), 0f, .88f, true);
+            var liquid = GetMaterial("TitrationBuretteLiquid", new Color(.31f, .72f, .88f, .88f), 0f, .62f, true);
+            CreatePrimitive(PrimitiveType.Cylinder, "Burette Glass", titrationBurette.transform,
+                Vector3.zero, new Vector3(.024f, .275f, .024f), glass, false);
+            titrationBuretteLiquid = CreatePrimitive(PrimitiveType.Cylinder, "Burette Liquid",
+                titrationBurette.transform, new Vector3(0f, 0f, 0f), new Vector3(.016f, .275f, .016f),
+                liquid, false).transform;
+            CreatePrimitive(PrimitiveType.Cube, "Burette Stopcock", titrationBurette.transform,
+                new Vector3(0f, -.30f, 0f), new Vector3(.065f, .035f, .052f),
+                GetMaterial("TitrationStopcock", LabTheme.GraphiteRaised, .25f, .4f), false);
+            titrationDrop = CreatePrimitive(PrimitiveType.Sphere, "Burette Falling Drop",
+                titrationBurette.transform, new Vector3(0f, -.32f, 0f), new Vector3(.012f, .012f, .012f),
+                liquid, false).transform;
+            titrationDrop.gameObject.SetActive(false);
+            titrationDispenseUntil = 0f;
+            UpdateTitrationBuretteLevel();
+        }
+
+        private void UpdateTitrationBuretteLevel()
+        {
+            if (titrationBuretteLiquid == null || titrationSession == null)
+            {
+                return;
+            }
+
+            var remaining = Mathf.Clamp01((50f - (float)titrationSession.DispensedMl) / 50f);
+            var height = .55f * remaining;
+            titrationBuretteLiquid.localScale = new Vector3(.016f, height * .5f, .016f);
+            titrationBuretteLiquid.localPosition = new Vector3(0f, -.275f + height * .5f, 0f);
+            titrationBuretteLiquid.gameObject.SetActive(height > .001f);
+        }
+
+        private void UpdateTitrationDrop()
+        {
+            if (titrationDrop == null)
+            {
+                return;
+            }
+
+            if (LabAccessibility.ReducedMotion || Time.time > titrationDispenseUntil)
+            {
+                titrationDrop.gameObject.SetActive(false);
+                return;
+            }
+
+            if (!titrationDrop.gameObject.activeSelf)
+            {
+                titrationDropCycleStarted = Time.time;
+                titrationDrop.gameObject.SetActive(true);
+            }
+            var progress = (Time.time - titrationDropCycleStarted) / .24f;
+            if (progress >= 1f)
+            {
+                titrationDropCycleStarted = Time.time;
+                progress = 0f;
+            }
+            titrationDrop.localPosition = new Vector3(0f, Mathf.Lerp(-.32f, -.54f, progress), 0f);
         }
 
         public void InspectElement(int atomicNumber)
@@ -1327,7 +1442,12 @@ namespace ChemistryLab.Desktop
             if (currentOutcome != null
                 && vesselAdditions.TryGetValue(currentVesselStation, out additions))
             {
-                hud.SetVessel(additions, currentOutcome, currentVesselStation);
+                var titration = titrationSession != null && titrationStation == currentVesselStation;
+                if (titration)
+                {
+                    hud.SetTitrationDisplay(titrationSession, currentOutcome.EstimatedPH);
+                }
+                hud.SetVessel(additions, currentOutcome, currentVesselStation, titration);
                 if (reactionCameraActive)
                 {
                     hud.ShowReactionPresentation(currentOutcome, currentVesselStation);
@@ -2804,7 +2924,11 @@ namespace ChemistryLab.Desktop
             var incident = labSafety.Apply(outcome, station);
             hud.SetSafetySystem(labSafety);
             PlayReactionEffect(station, outcome);
-            StartReactionPresentation(station, outcome);
+            var titration = titrationSession != null && titrationStation == station;
+            if (!titration)
+            {
+                StartReactionPresentation(station, outcome);
+            }
             if (!incident.Controlled)
             {
                 hud.ShowTransient(incident.Title + " · " + incident.Message, true);
@@ -2812,8 +2936,10 @@ namespace ChemistryLab.Desktop
             }
             else
             {
-                hud.ShowTransient(LabLocalization.Text("Phản ứng đã xảy ra · ", "Reaction committed · ")
-                    + outcome.Equation);
+                hud.ShowTransient(titration
+                    ? LabLocalization.Text("Đã đến điểm cuối chuẩn độ · nhấn C để dọn bình.",
+                        "Titration endpoint reached · press C to clear the vessel.")
+                    : LabLocalization.Text("Phản ứng đã xảy ra · ", "Reaction committed · ") + outcome.Equation);
             }
             if (outcome.Reaction != null
                 && string.Equals(outcome.Reaction.Id, MissionReactionId, StringComparison.Ordinal))
@@ -2825,6 +2951,16 @@ namespace ChemistryLab.Desktop
 
         private void RefreshGuidance()
         {
+            if (titrationSession != null && titrationStation == currentVesselStation)
+            {
+                hud.SetMission(titrationSession.EndpointReached
+                    ? LabLocalization.Text("Đã chuẩn độ · xem kết quả, nhấn C để dọn bình.",
+                        "Titration complete · review result, press C to clear the vessel.")
+                    : LabLocalization.Text("Đang chuẩn độ · tiếp tục nhỏ NaOH bằng phím T.",
+                        "Titrating · continue dispensing NaOH with T."), false);
+                return;
+            }
+
             var lifecycle = GetVesselLifecycle(currentVesselStation);
             if (lifecycle.RequiresCleanup)
             {
@@ -2855,14 +2991,15 @@ namespace ChemistryLab.Desktop
                 ? ReactionSimulator.Evaluate(additions, station, environment)
                 : GetVesselLifecycle(station).Advance(additions, station, environment, out committedNow);
             currentVesselStation = station;
-            hud.SetVessel(additions, currentOutcome, station);
-            hud.SetTemperature(currentOutcome.TemperatureC);
-            hud.SetSafety(!currentOutcome.SafetyViolation, currentOutcome.Safety);
-            hud.SetSafetySystem(labSafety);
-            if (titrationSession != null && titrationStation == station)
+            var titration = titrationSession != null && titrationStation == station;
+            if (titration)
             {
                 hud.SetTitrationDisplay(titrationSession, currentOutcome.EstimatedPH);
             }
+            hud.SetVessel(additions, currentOutcome, station, titration);
+            hud.SetTemperature(currentOutcome.TemperatureC);
+            hud.SetSafety(!currentOutcome.SafetyViolation, currentOutcome.Safety);
+            hud.SetSafetySystem(labSafety);
             if (committedNow)
             {
                 ApplyCommittedReaction(station, currentOutcome);
@@ -2880,7 +3017,9 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
-            var outcome = GetVesselLifecycle(station).Preview(additions, station, environment);
+            var outcome = titrationSession != null && titrationStation == station
+                ? ReactionSimulator.Evaluate(additions, station, environment)
+                : GetVesselLifecycle(station).Preview(additions, station, environment);
             UpdateVesselVisual(station, additions, outcome);
         }
 
