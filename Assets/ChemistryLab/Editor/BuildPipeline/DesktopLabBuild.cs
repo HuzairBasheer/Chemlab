@@ -47,6 +47,7 @@ namespace ChemistryLab.Desktop.Editor
         [MenuItem("Chemistry Lab/Desktop/Validate 3D Lab")]
         public static void ValidateOnly()
         {
+            TitrationSession.SelfCheck();
             ModernLabArtIntegration.ValidateAssetsOrThrow();
             var validation = ValidateData();
             WriteStructuredReport(
