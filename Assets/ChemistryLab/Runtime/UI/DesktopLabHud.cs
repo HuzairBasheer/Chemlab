@@ -392,6 +392,7 @@ namespace ChemistryLab.Desktop
                 ? LabLocalization.Text("MISSION COMPLETE\n", "MISSION COMPLETE\n") + title
                 : LabLocalization.Text("PINNED MISSION\n", "PINNED MISSION\n") + title;
             missionText.color = completed ? LabTheme.UiSuccess : LabTheme.UiText;
+            missionText.transform.parent.gameObject.SetActive(!DesktopLabGame.StudentMode || displayedTitrationSession != null);
             RefreshMissionBoard();
         }
 
@@ -454,6 +455,10 @@ namespace ChemistryLab.Desktop
             var updateLabels = displayedTitrationSession != session || refreshLabels;
             displayedTitrationSession = session;
             displayedTitrationPH = pH;
+            if (missionText != null)
+            {
+                missionText.transform.parent.gameObject.SetActive(!DesktopLabGame.StudentMode || session != null);
+            }
             if (updateLabels)
             {
                 SetButtonLabel("Touch Collect Button",
@@ -576,7 +581,7 @@ namespace ChemistryLab.Desktop
             selectedDetailsText.text =
                 LabLocalization.Text("AMOUNT\n", "AMOUNT\n")
                 + amountGrams.ToString("0.#") + LabLocalization.Text(" g  ·  [ / ] to adjust\n\n", " g  ·  [ / ] to adjust\n\n")
-                + LabLocalization.Text("CLASS\n", "CLASS\n") + chemical.FamilyLabel + "\n\n"
+                + LabLocalization.Text("CLASS\n", "CLASS\n") + DisplayFamily(chemical.FamilyLabel) + "\n\n"
                 + LabLocalization.Text("MOLAR MASS\n", "MOLAR MASS\n") + chemical.MolarMass.ToString("0.000") + " g/mol\n\n"
                 + LabLocalization.Text("DENSITY\n", "DENSITY\n") + chemical.Density + "\n\n"
                 + LabLocalization.Text("MELTING POINT\n", "MELTING POINT\n") + chemical.MeltingPoint + "\n\n"
@@ -930,6 +935,12 @@ namespace ChemistryLab.Desktop
                 "Freely explore chemicals, reaction conditions and laboratory safety.\n\n"
                 + "STARTER MISSION\n"
                 + "Take CuSO₄·5H₂O and NaOH, stage each sample on the vessel tray, then load them to form blue Cu(OH)₂.");
+            if (DesktopLabGame.StudentMode)
+            {
+                var studentMenuCopy = "Freely explore chemicals, reaction conditions and laboratory safety.\n\n"
+                    + "STARTER MISSION\nChoose an experiment to begin.";
+                SetNamedText("Main Menu Copy", studentMenuCopy, studentMenuCopy);
+            }
             SetNamedText("Settings Title", "SETTINGS", "SETTINGS");
             SetNamedText(
                 "Settings Copy",
@@ -964,7 +975,8 @@ namespace ChemistryLab.Desktop
             SetButtonLabel("Touch Cool Button", "COOL -", "COOL -");
             SetButtonLabel("Touch Dilute Button", "F8 · DILUTE", "F8 · DILUTE");
             SetButtonLabel("Touch Collect Button", "C · COLLECT", "C · COLLECT");
-            SetButtonLabel("Touch Inventory Button", "I · INVENTORY", "I · INVENTORY");
+            SetButtonLabel("Touch Inventory Button", "I · STOCK", "I · STOCK");
+            if (touchInventoryButton != null) touchInventoryButton.gameObject.SetActive(!DesktopLabGame.StudentMode);
             SetButtonLabel("Inspector Close Button", "CLOSE · V", "CLOSE · V");
             SetButtonLabel("Inspector Heat Button", "+25°C", "+25°C");
             SetButtonLabel("Inspector Cool Button", "-25°C", "-25°C");
@@ -972,6 +984,7 @@ namespace ChemistryLab.Desktop
             SetButtonLabel("Inspector Collect Button", "COLLECT", "COLLECT");
             SetButtonLabel("Inspector Put Away Button", "PUT AWAY", "PUT AWAY");
             SetButtonLabel("Inspector Inventory Button", "BATCH", "BATCH");
+            if (inspectorInventoryButton != null) inspectorInventoryButton.gameObject.SetActive(!DesktopLabGame.StudentMode);
             if (languageButtonText != null)
             {
                 languageButtonText.text = LabLocalization.IsEnglish
@@ -1811,11 +1824,12 @@ namespace ChemistryLab.Desktop
             touchInventoryButton = CreateButton(
                 "Touch Inventory Button",
                 bottomActions.transform,
-                "I · KHO",
+                "I · STOCK",
                 new Vector2(472f, 2f),
                 new Vector2(554f, 50f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchInventory(); });
 
+            touchInventoryButton.gameObject.SetActive(!DesktopLabGame.StudentMode);
             var primaryRect = rightActions.GetComponent<RectTransform>();
             primaryRect.offsetMin = new Vector2(-204f, 120f);
             primaryRect.offsetMax = new Vector2(-12f, 536f);
@@ -1838,6 +1852,8 @@ namespace ChemistryLab.Desktop
             rect.offsetMin = min; rect.offsetMax = max;
             var label = button.GetComponentInChildren<Text>();
             label.fontSize = 24;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 20;
             label.resizeTextMaxSize = 24;
@@ -2062,6 +2078,7 @@ namespace ChemistryLab.Desktop
                 new Vector2(348f, 7f),
                 new Vector2(406f, 53f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchInventory(); });
+            inspectorInventoryButton.gameObject.SetActive(!DesktopLabGame.StudentMode);
 
             ShowChemicalSection();
         }
@@ -2423,6 +2440,16 @@ namespace ChemistryLab.Desktop
 
                 return;
             }
+        }
+
+        private static string DisplayFamily(string family)
+        {
+            if (family == "Axit") return "Acid";
+            if (family == "Bazơ") return "Base";
+            if (family == "Muối") return "Salt";
+            if (family == "Kim loại") return "Metal";
+            if (family == "Oxit / peoxit") return "Oxide / peroxide";
+            return family;
         }
 
         private static string LocalizeCondition(ReactionOutcome outcome)
@@ -2797,7 +2824,7 @@ namespace ChemistryLab.Desktop
             };
             button.onClick.AddListener(onClick);
 
-            CreateText(
+            var labelText = CreateText(
                 "Label",
                 buttonObject.transform,
                 label,
@@ -2810,6 +2837,8 @@ namespace ChemistryLab.Desktop
                 Vector2.one,
                 new Vector2(14f, 0f),
                 new Vector2(-14f, 0f));
+            labelText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            labelText.verticalOverflow = VerticalWrapMode.Truncate;
 
             var feedback = buttonObject.AddComponent<DesktopLabButtonFeedback>();
             feedback.Initialise(game, focusOutline, isPrimary);

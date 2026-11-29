@@ -1,0 +1,251 @@
+{
+  "experiments": [
+    {
+      "id": "titration-demo",
+      "number": 0,
+      "title": "Acid-Base Titration with Indicator (HCl vs NaOH)",
+      "mode": "simulated",
+      "aim": "Determine the unknown molarity of an HCl solution by titrating it against standard 0.100 M NaOH using phenolphthalein.",
+      "theory": "At the equivalence point moles of H+ equal moles of OH-, so M1 x V1 = M2 x V2 for a 1:1 reaction. Phenolphthalein is colourless below about pH 8.2 and pink above it.",
+      "apparatus": ["Burette (50 mL)", "Conical flask / reaction vessel", "Phenolphthalein indicator"],
+      "chemicals": ["HCl (unknown concentration, 25.0 mL)", "NaOH 0.100 M (standard)"],
+      "procedure": [
+        "Aim at the reaction vessel and press N to start a titration. 25.0 mL of HCl of unknown concentration is loaded.",
+        "Tap T to add 0.1 mL of NaOH, or hold T to add 0.5 mL per second.",
+        "Watch the burette reading and the pH. Slow down as the pH starts to rise quickly.",
+        "Stop when the solution turns permanently pale pink. This is the endpoint.",
+        "Read the result card, then press C to clear the vessel."
+      ],
+      "observation": "The solution stays colourless while the acid is in excess, and turns pale pink at the endpoint (about pH 8.2).",
+      "calculation": "M(HCl) = M(NaOH) x V(NaOH at endpoint) / V(HCl). Example: 0.100 x 25.0 / 25.0 = 0.100 M."
+    },
+    {
+      "id": "exp-01-10dq",
+      "number": 1,
+      "title": "Measurement of 10Dq by Spectrophotometric Method",
+      "mode": "guided",
+      "aim": "Find the crystal field splitting energy (10Dq) of a transition metal aqua complex from its absorption maximum.",
+      "theory": "In an octahedral complex the d orbitals split into t2g and eg sets. For a d1 ion such as [Ti(H2O)6]3+ the single visible absorption is the t2g to eg transition, so 10Dq = 1 / lambda_max.",
+      "apparatus": ["UV-Visible spectrophotometer", "Cuvettes", "Volumetric flasks", "Pipette"],
+      "chemicals": ["Solution of a Ti(III) salt, or another transition metal aqua complex", "Distilled water as blank"],
+      "procedure": [
+        "Prepare a dilute solution of the metal complex in distilled water.",
+        "Zero the spectrophotometer with distilled water in the blank cuvette.",
+        "Scan the sample from 400 nm to 800 nm and record the absorbance.",
+        "Note the wavelength of maximum absorbance, lambda_max.",
+        "Convert lambda_max to wavenumber and then to energy."
+      ],
+      "observation": "A single broad absorption band in the visible region. For [Ti(H2O)6]3+ it is near 500 nm.",
+      "calculation": "10Dq (cm-1) = 10,000,000 / lambda_max (nm). 10Dq (kJ/mol) = 10Dq (cm-1) x 0.01196. Example: lambda_max = 500 nm gives 20,000 cm-1, about 239 kJ/mol."
+    },
+    {
+      "id": "exp-02-conduct-strong",
+      "number": 2,
+      "title": "Conductometric Titration: Strong Acid vs Strong Base",
+      "mode": "guided",
+      "aim": "Determine the strength of HCl by titrating it with NaOH and following the change in conductance.",
+      "theory": "Before the equivalence point the fast H+ ions are replaced by slower Na+ ions, so conductance falls. After the equivalence point excess OH- ions raise it again. The two straight lines meet at the equivalence point.",
+      "apparatus": ["Conductivity meter and cell", "Burette", "Beaker", "Magnetic stirrer"],
+      "chemicals": ["HCl of unknown strength (e.g. 20 mL)", "NaOH 0.1 M (standard)", "Distilled water"],
+      "procedure": [
+        "Pipette a fixed volume of HCl into a beaker and dilute with distilled water so the electrodes are covered.",
+        "Fill the burette with standard NaOH.",
+        "Record the initial conductance.",
+        "Add NaOH in 1 mL portions, stir, and record the conductance after each addition.",
+        "Continue for 8 to 10 mL past the expected equivalence point.",
+        "Plot conductance against volume of NaOH. Draw the two straight lines and read the volume where they cross."
+      ],
+      "observation": "A V-shaped graph: conductance decreases to a minimum at the equivalence point and then increases.",
+      "calculation": "N(HCl) x V(HCl) = N(NaOH) x V(NaOH at the crossing point). Strength (g/L) = N(HCl) x 36.5."
+    },
+    {
+      "id": "exp-03-conduct-weak",
+      "number": 3,
+      "title": "Conductometric Titration: Weak Acid vs Strong Base",
+      "mode": "guided",
+      "aim": "Determine the strength of acetic acid by titrating it with NaOH and following the change in conductance.",
+      "theory": "Acetic acid is weakly ionised, so its initial conductance is low. Adding NaOH forms sodium acetate, a fully ionised salt, so conductance rises slowly. After the equivalence point excess OH- makes it rise sharply.",
+      "apparatus": ["Conductivity meter and cell", "Burette", "Beaker", "Magnetic stirrer"],
+      "chemicals": ["CH3COOH of unknown strength (e.g. 20 mL)", "NaOH 0.1 M (standard)", "Distilled water"],
+      "procedure": [
+        "Pipette a fixed volume of acetic acid into a beaker and dilute with distilled water to cover the electrodes.",
+        "Fill the burette with standard NaOH.",
+        "Record the initial conductance.",
+        "Add NaOH in 1 mL portions, stir, and record the conductance after each addition.",
+        "Continue 8 to 10 mL past the expected equivalence point.",
+        "Plot conductance against volume of NaOH. The two lines of different slope meet at the equivalence point."
+      ],
+      "observation": "Conductance rises slowly (sometimes dipping slightly at first) up to the equivalence point, then rises steeply. The graph has a change of slope rather than a V shape.",
+      "calculation": "N(acid) x V(acid) = N(NaOH) x V(NaOH at the break). Strength (g/L) = N(acid) x 60."
+    },
+    {
+      "id": "exp-04-cell-constant",
+      "number": 4,
+      "title": "Determination of Cell Constant and Conductance of Solutions",
+      "mode": "guided",
+      "aim": "Find the cell constant of a conductivity cell using standard KCl, then use it to find the conductivity of other solutions.",
+      "theory": "The conductance G of a solution depends on the cell geometry: kappa = K x G, where K = l/A is the cell constant. K is found with a solution of known conductivity.",
+      "apparatus": ["Conductivity meter", "Conductivity cell", "Volumetric flasks", "Thermometer"],
+      "chemicals": ["KCl 0.01 M (kappa about 0.001413 S/cm at 25 C)", "Test solutions (e.g. NaCl or HCl of known molarity)", "Distilled water"],
+      "procedure": [
+        "Rinse the cell with distilled water and then with a little 0.01 M KCl.",
+        "Immerse the cell in 0.01 M KCl at 25 C and record the conductance G.",
+        "Calculate the cell constant K.",
+        "Rinse the cell and measure the conductance of each test solution at the same temperature.",
+        "Calculate the conductivity and molar conductivity of each solution."
+      ],
+      "observation": "Conductance rises with concentration but not linearly, and molar conductivity falls as concentration increases.",
+      "calculation": "K (cm-1) = kappa(KCl) / G(KCl). kappa(sample) = K x G(sample). Molar conductivity = 1000 x kappa / c (S cm2 mol-1, c in mol/L)."
+    },
+    {
+      "id": "exp-05-potentiometry",
+      "number": 5,
+      "title": "Potentiometry: Redox Potentials and EMFs",
+      "mode": "guided",
+      "aim": "Measure the EMF of a Zn-Cu cell and compare it with the value from the Nernst equation.",
+      "theory": "The EMF of a cell is E(cell) = E(cathode) - E(anode). For Cu2+ + Zn giving Cu + Zn2+, E0 = 1.10 V and E = E0 - (0.0592 / 2) x log([Zn2+] / [Cu2+]) at 25 C.",
+      "apparatus": ["High-impedance voltmeter or potentiometer", "Zn and Cu electrodes", "Salt bridge (KNO3 or KCl)", "Two beakers"],
+      "chemicals": ["ZnSO4 0.1 M and 0.01 M", "CuSO4 0.1 M and 0.01 M", "KNO3 or KCl solution for the salt bridge"],
+      "procedure": [
+        "Clean the Zn and Cu electrodes with fine sandpaper and rinse them.",
+        "Place the Zn electrode in ZnSO4 and the Cu electrode in CuSO4, in separate beakers.",
+        "Connect the beakers with the salt bridge and the electrodes to the voltmeter.",
+        "Record the EMF.",
+        "Repeat with different concentrations and compare each result with the Nernst value."
+      ],
+      "observation": "The EMF is close to 1.10 V when both concentrations are 1 M (or 0.1 M) and changes by a few tens of millivolts when the ratio changes.",
+      "calculation": "E = 1.10 - 0.0296 x log([Zn2+] / [Cu2+]). Example: [Zn2+] = 0.01 M and [Cu2+] = 0.1 M gives E = 1.10 + 0.0296 = 1.13 V."
+    },
+    {
+      "id": "exp-06-pb-acid",
+      "number": 6,
+      "title": "Determination of Strength of an Acid in a Pb-Acid Battery",
+      "mode": "guided",
+      "aim": "Find the strength of H2SO4 in battery acid by titrating it with standard NaOH.",
+      "theory": "Battery acid is concentrated H2SO4 (roughly 4 to 5 M when fully charged), so it must be diluted first. H2SO4 + 2NaOH gives Na2SO4 + 2H2O, so N(acid) x V(acid) = N(base) x V(base).",
+      "apparatus": ["Burette", "Pipette", "Volumetric flask (100 mL)", "Conical flask"],
+      "chemicals": ["Battery acid sample", "NaOH 0.1 N (standard)", "Phenolphthalein indicator", "Distilled water"],
+      "procedure": [
+        "Pipette 10 mL of battery acid into a 100 mL volumetric flask and make up to the mark with distilled water (dilution factor 10).",
+        "Pipette 20 mL of the diluted acid into a conical flask and add 2 drops of phenolphthalein.",
+        "Titrate with 0.1 N NaOH until a permanent pale pink appears.",
+        "Repeat until two readings agree within 0.1 mL.",
+        "Calculate the normality and strength of the original acid."
+      ],
+      "observation": "The solution turns from colourless to pale pink at the endpoint.",
+      "calculation": "N(diluted) = N(NaOH) x V(NaOH) / V(acid). N(original) = N(diluted) x 10. Strength (g/L) = N x 49, because the equivalent weight of H2SO4 is 49."
+    },
+    {
+      "id": "exp-07-bakelite",
+      "number": 7,
+      "title": "Preparation of Bakelite",
+      "mode": "guided",
+      "aim": "Prepare Bakelite, a thermosetting phenol-formaldehyde resin, by condensation polymerisation.",
+      "theory": "Phenol reacts with formaldehyde at the ortho and para positions to form hydroxymethyl phenols, which condense to give a cross-linked network joined by CH2 bridges, with water as a by-product.",
+      "apparatus": ["Beaker or test tube", "Water bath", "Glass rod", "Filter paper"],
+      "chemicals": ["Phenol", "Formaldehyde solution (formalin, 37 to 40%)", "Concentrated HCl or NaOH as catalyst", "Distilled water"],
+      "procedure": [
+        "Take about 5 mL of phenol and 8 to 10 mL of formalin in a beaker.",
+        "Add a few drops of the catalyst and stir.",
+        "Warm gently on a water bath while stirring.",
+        "A viscous mass forms and then hardens into a solid resin.",
+        "Cool, wash with water, filter and dry the resin."
+      ],
+      "observation": "A viscous liquid forms first and then sets into a hard, brittle, brownish solid that does not soften again on heating.",
+      "calculation": "Percentage yield = (mass of Bakelite obtained / theoretical mass) x 100."
+    },
+    {
+      "id": "exp-08-beer-lambert",
+      "number": 8,
+      "title": "Verification of Lambert-Beer's Law",
+      "mode": "guided",
+      "aim": "Show that absorbance is proportional to concentration, and find the concentration of an unknown sample.",
+      "theory": "A = epsilon x c x l. For a fixed path length l and wavelength, absorbance A is directly proportional to concentration c, so a plot of A against c is a straight line through the origin.",
+      "apparatus": ["Spectrophotometer or colorimeter", "Cuvettes (1 cm)", "Volumetric flasks", "Pipettes"],
+      "chemicals": ["KMnO4 stock solution (about 0.001 M)", "Distilled water", "Unknown KMnO4 sample"],
+      "procedure": [
+        "Prepare 5 standards by diluting the stock to different concentrations.",
+        "Set the wavelength to lambda_max (about 525 nm for KMnO4) and zero the instrument with distilled water.",
+        "Measure the absorbance of each standard, from the most dilute to the most concentrated.",
+        "Plot absorbance against concentration.",
+        "Measure the unknown and read its concentration from the graph."
+      ],
+      "observation": "Absorbance rises linearly with concentration (for A below about 1.0). At high concentration the line may curve.",
+      "calculation": "Slope = epsilon x l. c(unknown) = A(unknown) / slope. Example: slope 2000 L/mol and A = 0.40 gives 0.0002 M."
+    },
+    {
+      "id": "exp-09-uvvis",
+      "number": 9,
+      "title": "Wavelength Measurement of a Sample by UV-Visible Spectroscopy",
+      "mode": "guided",
+      "aim": "Record the absorption spectrum of a sample and find its wavelength of maximum absorbance.",
+      "theory": "A coloured solution absorbs light of specific wavelengths. The wavelength of strongest absorption, lambda_max, is characteristic of the species and is used to choose the working wavelength.",
+      "apparatus": ["UV-Visible spectrophotometer", "Quartz or glass cuvettes", "Volumetric flasks"],
+      "chemicals": ["Dilute KMnO4 or CuSO4 solution", "Distilled water as blank"],
+      "procedure": [
+        "Prepare a dilute solution so the peak absorbance is below 1.5.",
+        "Fill one cuvette with the solvent and run a baseline correction.",
+        "Fill another cuvette with the sample and scan from 350 nm to 800 nm.",
+        "Read the wavelength of maximum absorbance and the absorbance at that point."
+      ],
+      "observation": "KMnO4 shows a strong band near 525 nm with a shoulder near 545 nm. Hydrated Cu2+ shows a broad band near 800 nm.",
+      "calculation": "Complementary colour: a solution absorbing near 525 nm (green) appears purple or magenta. epsilon = A / (c x l) at lambda_max."
+    },
+    {
+      "id": "exp-10-ir",
+      "number": 10,
+      "title": "Identification of Simple Organic Compounds by IR",
+      "mode": "guided",
+      "aim": "Identify functional groups in a compound from its infrared spectrum.",
+      "theory": "Bonds absorb IR radiation at characteristic wavenumbers. The region above 1500 cm-1 shows functional groups, and the fingerprint region below 1500 cm-1 is unique to each compound.",
+      "apparatus": ["FTIR spectrometer", "KBr pellets or salt plates (NaCl)", "Sample"],
+      "chemicals": ["Liquid or solid organic sample", "KBr for solid samples"],
+      "procedure": [
+        "Record a background spectrum.",
+        "Prepare the sample as a thin liquid film between salt plates, or as a KBr pellet.",
+        "Record the spectrum from 4000 to 400 cm-1.",
+        "Mark the main peaks and assign each to a bond using the table below.",
+        "Name the functional groups present and suggest the compound."
+      ],
+      "observation": "Typical absorptions: O-H (alcohol) 3200-3550 broad; O-H (carboxylic acid) 2500-3300 very broad; N-H 3300-3500; C-H 2850-3100; C=O 1670-1780; C=C 1620-1680; C-O 1000-1300; C-triple-bond-N 2210-2260.",
+      "calculation": "Wavenumber (cm-1) = 10,000,000 / wavelength (nm). A strong peak near 1715 cm-1 suggests a ketone; one near 1735 to 1750 cm-1 suggests an ester."
+    },
+    {
+      "id": "exp-11-nano",
+      "number": 11,
+      "title": "Preparation of Nanomaterials by Precipitation Method",
+      "mode": "guided",
+      "aim": "Prepare ZnO nanoparticles by precipitating zinc hydroxide and converting it to the oxide by heating.",
+      "theory": "Zn2+ + 2OH- gives Zn(OH)2 (precipitate). On heating, Zn(OH)2 gives ZnO + H2O. Fast nucleation under stirring gives particles of nanometre size. The crystallite size can be estimated from XRD with the Scherrer equation.",
+      "apparatus": ["Beakers", "Magnetic stirrer", "Centrifuge or filter paper", "Oven", "Muffle furnace"],
+      "chemicals": ["Zinc acetate or zinc nitrate (0.1 M)", "NaOH solution (0.2 M)", "Distilled water and ethanol"],
+      "procedure": [
+        "Stir 50 mL of 0.1 M zinc salt solution.",
+        "Add NaOH dropwise until the pH is about 10 to 12. A white precipitate forms.",
+        "Stir for 1 to 2 hours, then separate the precipitate by centrifugation or filtration.",
+        "Wash several times with water and then ethanol.",
+        "Dry at about 80 C, then heat at 400 to 500 C for 2 hours to obtain ZnO."
+      ],
+      "observation": "A white gelatinous precipitate forms and becomes a fine white powder after heating.",
+      "calculation": "Scherrer equation: D = 0.9 x lambda / (beta x cos theta), where beta is the peak width (radians) and lambda = 0.15406 nm for Cu K-alpha radiation."
+    },
+    {
+      "id": "exp-12-dichrometry",
+      "number": 12,
+      "title": "Estimation of Ferrous Iron by Dichrometry",
+      "mode": "guided",
+      "aim": "Estimate the amount of Fe2+ in a sample by titrating it with standard potassium dichromate.",
+      "theory": "Cr2O7(2-) + 6Fe2+ + 14H+ gives 2Cr3+ + 6Fe3+ + 7H2O. Phosphoric acid is added to remove the yellow colour of Fe3+ and lower the electrode potential, so the indicator change is sharp.",
+      "apparatus": ["Burette", "Pipette", "Conical flask", "Volumetric flask"],
+      "chemicals": ["Ferrous solution (Mohr's salt)", "K2Cr2O7 0.1 N (standard)", "Dilute H2SO4", "Syrupy H3PO4", "Diphenylamine indicator"],
+      "procedure": [
+        "Pipette 20 mL of the ferrous solution into a conical flask.",
+        "Add 20 mL of dilute H2SO4, 5 mL of H3PO4 and 2 to 3 drops of diphenylamine indicator.",
+        "Titrate with 0.1 N K2Cr2O7 until the green colour changes to blue-violet.",
+        "Repeat until two readings agree within 0.1 mL."
+      ],
+      "observation": "The solution turns green as Cr3+ forms, and the colour changes sharply to blue-violet at the endpoint.",
+      "calculation": "N(Fe2+) = N(K2Cr2O7) x V(K2Cr2O7) / V(Fe2+). Fe (g/L) = N(Fe2+) x 55.85. The equivalent weight of K2Cr2O7 is 49.03."
+    }
+  ]
+}

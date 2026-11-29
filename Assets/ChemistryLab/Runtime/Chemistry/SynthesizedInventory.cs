@@ -110,14 +110,14 @@ namespace ChemistryLab.Desktop
                     generated.Phase,
                     ModelKindFor(generated.Phase),
                     generated.MolarMass,
-                    "Ước tính theo họ hợp chất",
-                    "Chưa có dữ liệu thực nghiệm",
-                    "Chưa có dữ liệu thực nghiệm",
+                    "Estimated from compound family",
+                    "No experimental data available",
+                    "No experimental data available",
                     generated.Appearance,
                     generated.Solubility.ToString(),
                     HazardText(generated.Hazards),
                     HandlingText(generated.Hazards),
-                    "Sản phẩm điều chế; có thể dùng tiếp làm chất phản ứng.",
+                    "Synthesized product; may be reused as a reactant.",
                     generated.Colour,
                     0f,
                     generated.Phase == ChemicalPhase.Solid ? .32f : .72f,
@@ -132,27 +132,27 @@ namespace ChemistryLab.Desktop
                         : ChemicalPhase.Aqueous;
                 chemical = new ChemicalDefinition(
                     id,
-                    "Sản phẩm điều chế " + formula,
+                    "Synthesized product " + formula,
                     formula,
                     phase,
                     ModelKindFor(phase),
                     ResolveUnitMolarMass(formula, outcome.Reaction.ProductMolarMass),
-                    "Chưa xác định",
-                    "Chưa xác định",
-                    "Chưa xác định",
+                    "Unspecified",
+                    "Unspecified",
+                    "Unspecified",
                     phase == ChemicalPhase.Gas
-                        ? "Khí vừa điều chế"
+                        ? "Newly synthesized gas"
                         : phase == ChemicalPhase.Solid
-                            ? "Chất rắn vừa điều chế"
-                            : "Dung dịch sản phẩm",
-                    phase == ChemicalPhase.Gas ? "—" : "Được giữ trong hỗn hợp phản ứng",
+                            ? "Newly synthesized solid"
+                            : "Product solution",
+                    phase == ChemicalPhase.Gas ? "—" : "Retained in the reaction mixture",
                     outcome.Hazard == null
                         ? HazardText(outcome.ProductHazards)
                         : outcome.Hazard.Warning,
                     outcome.Hazard == null
                         ? HandlingText(outcome.ProductHazards)
-                        : "Chỉ thao tác trong tủ hút và hệ dẫn khí kín phù hợp.",
-                    "Sản phẩm điều chế; có thể dùng tiếp làm chất phản ứng.",
+                        : "Handle only in a fume hood with a suitable sealed gas delivery system.",
+                    "Synthesized product; may be reused as a reactant.",
                     "#" + ColorUtility.ToHtmlStringRGB(outcome.DisplayColour),
                     0f,
                     phase == ChemicalPhase.Solid ? .30f : .70f,
@@ -204,19 +204,19 @@ namespace ChemistryLab.Desktop
 
             return new ChemicalDefinition(
                 batch.ChemicalId,
-                string.IsNullOrWhiteSpace(batch.Name) ? "Sản phẩm điều chế " + batch.Formula : batch.Name,
+                string.IsNullOrWhiteSpace(batch.Name) ? "Synthesized product " + batch.Formula : batch.Name,
                 batch.Formula,
                 phase,
                 ModelKindFor(phase),
                 Math.Max(.001d, batch.MolarMass),
-                "Khôi phục từ lô đã lưu",
-                "Xem dữ liệu nguồn phản ứng",
-                "Xem dữ liệu nguồn phản ứng",
-                string.IsNullOrWhiteSpace(batch.Appearance) ? "Sản phẩm điều chế" : batch.Appearance,
-                "Theo dữ liệu lô điều chế",
-                string.IsNullOrWhiteSpace(batch.HazardText) ? "Chưa phân loại" : batch.HazardText,
-                "Đánh giá lại nguy cơ trước khi tái sử dụng.",
-                "Tái sử dụng trong engine phản ứng.",
+                "Restored from saved batch",
+                "View reaction source data",
+                "View reaction source data",
+                string.IsNullOrWhiteSpace(batch.Appearance) ? "Synthesized product" : batch.Appearance,
+                "According to synthesized batch data",
+                string.IsNullOrWhiteSpace(batch.HazardText) ? "Unclassified" : batch.HazardText,
+                "Reassess hazards before reuse.",
+                "Reuse in the reaction engine.",
                 string.IsNullOrWhiteSpace(batch.Colour) ? "#E8ECE8" : batch.Colour,
                 0f,
                 phase == ChemicalPhase.Solid ? .32f : .72f,
@@ -287,8 +287,8 @@ namespace ChemistryLab.Desktop
         private static string HazardText(ChemicalHazardFlags hazards)
         {
             return hazards == ChemicalHazardFlags.None
-                ? "Chưa ghi nhận cờ nguy hại từ dữ liệu suy diễn."
-                : "Cờ nguy hại: " + hazards + ".";
+                ? "No inferred hazard flags recorded."
+                : "Hazard flags: " + hazards + ".";
         }
 
         private static string CanonicalProductFormula(string formula)
@@ -314,8 +314,8 @@ namespace ChemistryLab.Desktop
         private static string HandlingText(ChemicalHazardFlags hazards)
         {
             return hazards == ChemicalHazardFlags.None
-                ? "Đeo kính, áo choàng và găng; xác minh trước khi dùng quy mô lớn."
-                : "Dùng PPE phù hợp, tủ hút khi có độc/ăn mòn và thu gom riêng.";
+                ? "Wear goggles, a lab coat, and gloves; verify before scaling up."
+                : "Use suitable PPE, a fume hood for toxic or corrosive materials, and separate collection.";
         }
     }
 
