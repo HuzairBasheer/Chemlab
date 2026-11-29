@@ -99,8 +99,8 @@ namespace ChemistryLab.Desktop
             {
                 var chemical = DesktopChemistryDatabase.GetChemical(ChemicalId);
                 return chemical == null
-                    ? LabLocalization.Text("E · Kiểm tra chai", "E · Inspect bottle")
-                    : LabLocalization.Text("E · Lấy ", "E · Pick up ")
+                    ? LabLocalization.Text("E · Inspect bottle", "E · Inspect bottle")
+                    : LabLocalization.Text("E · Pick up ", "E · Pick up ")
                       + chemical.Formula + " — " + chemical.Name;
             }
         }
@@ -125,7 +125,7 @@ namespace ChemistryLab.Desktop
                 if (Game == null)
                 {
                     return LabLocalization.Text(
-                        "E · Kiểm tra bình phản ứng",
+                        "E · Inspect reaction vessel",
                         "E · Inspect reaction vessel");
                 }
 
@@ -134,23 +134,23 @@ namespace ChemistryLab.Desktop
                     if (Game.HasStagedSample(Station))
                     {
                         return LabLocalization.Text(
-                            "Backspace · Cất mẫu đang cầm trước khi nạp ",
+                            "Backspace · Put away held sample before loading ",
                             "Backspace · Put away held sample before loading ")
                             + Game.GetStagedSampleLabel(Station);
                     }
 
-                    return LabLocalization.Text("Cần đặt ", "Place ")
+                    return LabLocalization.Text("Place ", "Place ")
                         + Game.SelectedChemical.Formula
                         + LabLocalization.Text(
-                            " xuống khay trước khi nạp bình",
+                            " on the tray before loading the vessel",
                             " on the tray before loading the vessel");
                 }
 
                 if (Game.HasStagedSample(Station))
                 {
-                    return LabLocalization.Text("F / E · Nạp ", "F / E · Load ")
+                    return LabLocalization.Text("F / E · Load ", "F / E · Load ")
                         + Game.GetStagedSampleLabel(Station)
-                        + LabLocalization.Text(" từ khay đặt mẫu", " from preparation tray");
+                        + LabLocalization.Text(" from preparation tray", " from preparation tray");
                 }
 
                 if (Game.SelectedChemical == null)
@@ -158,17 +158,17 @@ namespace ChemistryLab.Desktop
                     if (Game.CanCollectProduct(Station))
                     {
                         return LabLocalization.Text(
-                            "E · Thu và lưu sản phẩm vào kho",
+                        "E · Collect and store product",
                             "E · Collect and store product");
                     }
 
                     return LabLocalization.Text(
-                        "E · Bình phản ứng — cần mẫu trên khay",
+                        "E · Reaction vessel — sample tray is empty",
                         "E · Reaction vessel — sample tray is empty");
                 }
 
                 return LabLocalization.Text(
-                    "E · Kiểm tra bình phản ứng",
+                    "E · Inspect reaction vessel",
                     "E · Inspect reaction vessel");
             }
         }
@@ -202,7 +202,7 @@ namespace ChemistryLab.Desktop
                 if (Game == null)
                 {
                     return LabLocalization.Text(
-                        "E · Kiểm tra khay đặt mẫu",
+                        "E · Inspect preparation tray",
                         "E · Inspect preparation tray");
                 }
 
@@ -210,25 +210,25 @@ namespace ChemistryLab.Desktop
                 {
                     if (Game.HasStagedSample(Station))
                     {
-                        return LabLocalization.Text("Khay đã có ", "Tray contains ")
+                        return LabLocalization.Text("Tray contains ", "Tray contains ")
                             + Game.GetStagedSampleLabel(Station)
                             + LabLocalization.Text(
-                                " · Backspace để cất mẫu đang cầm",
+                                " · Backspace to put away held sample",
                                 " · Backspace to put away held sample");
                     }
 
-                    return LabLocalization.Text("E · Đặt ", "E · Place ")
+                    return LabLocalization.Text("E · Place ", "E · Place ")
                         + Game.SelectedChemical.Formula
-                        + LabLocalization.Text(" xuống khay · ", " on tray · ")
+                        + LabLocalization.Text(" on tray · ", " on tray · ")
                         + Game.SelectedAmountGrams.ToString("0.#") + " g";
                 }
 
                 return Game.HasStagedSample(Station)
-                    ? LabLocalization.Text("E · Cầm lại ", "E · Pick up ")
+                    ? LabLocalization.Text("E · Pick up ", "E · Pick up ")
                       + Game.GetStagedSampleLabel(Station)
-                      + LabLocalization.Text(" từ khay", " from tray")
+                      + LabLocalization.Text(" from tray", " from tray")
                     : LabLocalization.Text(
-                        "Khay đặt mẫu đang trống",
+                        "Preparation tray is empty",
                         "Preparation tray is empty");
             }
         }
@@ -251,7 +251,7 @@ namespace ChemistryLab.Desktop
             get
             {
                 return LabLocalization.Text(
-                    "R / E · Gia nhiệt bình thêm 25 °C",
+                    "R / E · Heat vessel by 25 °C",
                     "R / E · Heat vessel by 25 °C");
             }
         }
@@ -272,7 +272,7 @@ namespace ChemistryLab.Desktop
             get
             {
                 return LabLocalization.Text(
-                    "E · Rửa sạch toàn bộ cốc phản ứng",
+                    "E · Wash all reaction vessels",
                     "E · Wash all reaction vessels");
             }
         }
@@ -293,7 +293,7 @@ namespace ChemistryLab.Desktop
             get
             {
                 return LabLocalization.Text(
-                    "E · Mở bảng dữ liệu vật lý và hóa học",
+                    "E · Open physical and chemical data",
                     "E · Open physical and chemical data");
             }
         }
@@ -318,9 +318,9 @@ namespace ChemistryLab.Desktop
                 var element = HighSchoolPeriodicTable.Get(AtomicNumber);
                 return element == null
                     ? LabLocalization.Text(
-                        "E · Kiểm tra ô nguyên tố",
+                        "E · Inspect element tile",
                         "E · Inspect element tile")
-                    : LabLocalization.Text("E · Phân tích ", "E · Analyse ")
+                    : LabLocalization.Text("E · Analyse ", "E · Analyse ")
                       + element.Symbol + " — " + element.Name;
             }
         }
@@ -345,17 +345,17 @@ namespace ChemistryLab.Desktop
                 if (safety == null)
                 {
                     return LabLocalization.Text(
-                        "E · Kiểm tra tủ PPE",
+                        "E · Inspect PPE cabinet",
                         "E · Inspect PPE cabinet");
                 }
 
                 if (!safety.RespiratorOwned)
                 {
                     return LabLocalization.Text(
-                        "E · Mua và đeo mặt nạ lọc độc · ",
+                        "E · Buy and wear respirator · ",
                         "E · Buy and wear respirator · ")
                         + LabSafetySystem.RespiratorPrice
-                        + LabLocalization.Text(" tín dụng", " credits");
+                        + LabLocalization.Text(" credits", " credits");
                 }
 
                 return safety.RespiratorEquipped
@@ -363,7 +363,7 @@ namespace ChemistryLab.Desktop
                         "E · Tháo mặt nạ lọc độc",
                         "E · Remove respirator")
                     : LabLocalization.Text(
-                        "E · Đeo mặt nạ lọc độc",
+                        "E · Wear respirator",
                         "E · Wear respirator");
             }
         }
@@ -387,10 +387,10 @@ namespace ChemistryLab.Desktop
                 var safety = Game == null ? null : Game.SafetySystem;
                 return safety != null && safety.GasTrapConnected
                     ? LabLocalization.Text(
-                        "F / E · Tháo bình cách ly khỏi hệ rửa khí",
+                        "F / E · Disconnect isolation trap",
                         "F / E · Disconnect isolation trap")
                     : LabLocalization.Text(
-                        "F / E · Nối bình cách ly vào hệ rửa khí",
+                        "F / E · Connect isolation trap",
                         "F / E · Connect isolation trap");
             }
         }
@@ -413,8 +413,8 @@ namespace ChemistryLab.Desktop
                 if (DesktopLabGame.StudentMode) return string.Empty;
                 var safety = Game == null ? null : Game.SafetySystem;
                 return safety != null && safety.FumeHoodFanOn
-                    ? LabLocalization.Text("F / E · Tắt quạt tủ hút", "F / E · Turn off hood fan")
-                    : LabLocalization.Text("F / E · Bật quạt tủ hút", "F / E · Turn on hood fan");
+                    ? LabLocalization.Text("F / E · Turn off hood fan", "F / E · Turn off hood fan")
+                    : LabLocalization.Text("F / E · Turn on hood fan", "F / E · Turn on hood fan");
             }
         }
 
@@ -428,14 +428,14 @@ namespace ChemistryLab.Desktop
     {
         public override string Prompt
         {
-            get { return LabLocalization.Text("E · Kiểm tra giá ống nghiệm", "E · Inspect test tube rack"); }
+            get { return LabLocalization.Text("E · Inspect test tube rack", "E · Inspect test tube rack"); }
         }
 
         public override void Interact()
         {
             if (Game != null && Game.Hud != null)
                 Game.Hud.ShowTransient(LabLocalization.Text(
-                    "Ống nghiệm dùng để quan sát. Đặt mẫu trên khay trước khi nạp bình.",
+                    "Test tubes are for observation. Stage samples on the tray before loading a vessel.",
                     "Test tubes are for observation. Stage samples on the tray before loading a vessel."));
         }
     }

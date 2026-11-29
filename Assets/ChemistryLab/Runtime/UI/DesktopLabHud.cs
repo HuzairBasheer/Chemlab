@@ -323,8 +323,8 @@ namespace ChemistryLab.Desktop
             }
 
             safetyText.text = safe
-                ? LabLocalization.Text("AN TOÀN", "SAFE")
-                : LabLocalization.Text("ĐÃ KHÓA", "LOCKED");
+                ? LabLocalization.Text("SAFE", "SAFE")
+                : LabLocalization.Text("LOCKED", "LOCKED");
             safetyText.color = safe ? LabTheme.UiSuccess : LabTheme.UiHazard;
             safetyText.gameObject.name = message;
         }
@@ -346,12 +346,12 @@ namespace ChemistryLab.Desktop
                   + "     GAS TRAP  " + (state.GasTrapConnected ? "CONNECTED" : "DISCONNECTED") + "\n"
                   + "HOOD FAN  " + (state.FumeHoodFanOn ? "ON" : "OFF") + "\n"
                   + (incident == null ? "No incident recorded." : "Safety incident · review the warning and controls.")
-                : "SỨC KHỎE  " + state.Health.ToString("0.0") + " / 100"
-                  + "     TÍN DỤNG  " + state.Credits + "\n"
-                  + "MẶT NẠ  " + (state.RespiratorEquipped ? "ĐANG ĐEO" : state.RespiratorOwned ? "ĐÃ THÁO" : "CHƯA MUA")
-                  + "     BÌNH CÁCH LY  " + (state.GasTrapConnected ? "ĐÃ NỐI" : "CHƯA NỐI") + "\n"
-                  + "QUẠT TỦ HÚT  " + (state.FumeHoodFanOn ? "BẬT" : "TẮT") + "\n"
-                  + (incident == null ? "Chưa ghi nhận sự cố." : incident.Title + " · " + incident.Message);
+                : "HEALTH  " + state.Health.ToString("0.0") + " / 100"
+                  + "     CREDITS  " + state.Credits + "\n"
+                  + "RESPIRATOR  " + (state.RespiratorEquipped ? "WORN" : state.RespiratorOwned ? "REMOVED" : "NOT OWNED")
+                  + "     GAS TRAP  " + (state.GasTrapConnected ? "CONNECTED" : "DISCONNECTED") + "\n"
+                  + "HOOD FAN  " + (state.FumeHoodFanOn ? "ON" : "OFF") + "\n"
+                  + (incident == null ? "No incident recorded." : incident.Title + " · " + incident.Message);
             playerSafetyText.color = warning ? LabTheme.UiHazard : LabTheme.UiTextDim;
 
             if (respiratorButtonText != null)
@@ -359,22 +359,22 @@ namespace ChemistryLab.Desktop
                 respiratorButtonText.text = !state.RespiratorOwned
                     ? LabLocalization.Text("PPE / F6 · MUA · ", "PPE / F6 · BUY · ") + LabSafetySystem.RespiratorPrice
                     : state.RespiratorEquipped
-                        ? LabLocalization.Text("PPE / F6 · THÁO", "PPE / F6 · REMOVE")
-                        : LabLocalization.Text("PPE / F6 · ĐEO", "PPE / F6 · WEAR");
+                ? LabLocalization.Text("PPE / F6 · REMOVE", "PPE / F6 · REMOVE")
+                        : LabLocalization.Text("PPE / F6 · WEAR", "PPE / F6 · WEAR");
             }
 
             if (gasTrapButtonText != null)
             {
                 gasTrapButtonText.text = state.GasTrapConnected
-                    ? LabLocalization.Text("HỆ RỬA KHÍ / F7 · THÁO", "GAS TRAP / F7 · DISCONNECT")
-                    : LabLocalization.Text("HỆ RỬA KHÍ / F7 · NỐI", "GAS TRAP / F7 · CONNECT");
+                    ? LabLocalization.Text("GAS TRAP / F7 · DISCONNECT", "GAS TRAP / F7 · DISCONNECT")
+                    : LabLocalization.Text("GAS TRAP / F7 · CONNECT", "GAS TRAP / F7 · CONNECT");
             }
 
             if (safetyText != null)
             {
                 safetyText.text = warning
-                    ? LabLocalization.Text("CẢNH BÁO", "WARNING")
-                    : LabLocalization.Text("AN TOÀN", "SAFE");
+                    ? LabLocalization.Text("WARNING", "WARNING")
+                    : LabLocalization.Text("SAFE", "SAFE");
                 safetyText.color = warning ? LabTheme.UiHazard : LabTheme.UiSuccess;
             }
         }
@@ -389,8 +389,8 @@ namespace ChemistryLab.Desktop
             }
 
             missionText.text = completed
-                ? LabLocalization.Text("NHIỆM VỤ HOÀN THÀNH\n", "MISSION COMPLETE\n") + title
-                : LabLocalization.Text("NHIỆM VỤ ĐANG GHIM\n", "PINNED MISSION\n") + title;
+                ? LabLocalization.Text("MISSION COMPLETE\n", "MISSION COMPLETE\n") + title
+                : LabLocalization.Text("PINNED MISSION\n", "PINNED MISSION\n") + title;
             missionText.color = completed ? LabTheme.UiSuccess : LabTheme.UiText;
             RefreshMissionBoard();
         }
@@ -416,22 +416,22 @@ namespace ChemistryLab.Desktop
         private void RefreshMissionBoard()
         {
             if (missionBoardText == null) return;
-            missionBoardText.text = LabLocalization.Text("NHIỆM VỤ HIỆN TẠI", "CURRENT MISSION")
+            missionBoardText.text = LabLocalization.Text("CURRENT MISSION", "CURRENT MISSION")
                 + "\n\n" + missionTitle + "\n\n"
                 + (missionCompleted
-                    ? LabLocalization.Text("Đã hoàn thành. Có thể thu sản phẩm và rửa bình.",
+                    ? LabLocalization.Text("Complete. Collect the product and wash the vessel.",
                         "Complete. Collect the product and clean the vessel.")
-                    : LabLocalization.Text("1  Chọn hoặc lấy CuSO₄·5H₂O và NaOH\n"
-                        + "2  Đặt từng mẫu lên khay bằng E\n"
-                        + "3  Ngắm bình, nhấn F hoặc E để nạp\n"
-                        + "4  Gia nhiệt bằng R nếu điều kiện yêu cầu",
+                    : LabLocalization.Text("1  Select or pick up CuSO₄·5H₂O and NaOH\n"
+                        + "2  Stage each sample on the tray with E\n"
+                        + "3  Aim at the vessel and press F or E to load\n"
+                        + "4  Heat with R if the conditions require it",
                         "1  Select or pick up CuSO₄·5H₂O and NaOH\n"
                         + "2  Stage each sample on the tray with E\n"
                         + "3  Aim at the vessel; press F or E to load\n"
                         + "4  Heat with R if conditions require"))
-                + "\n\n" + LabLocalization.Text("MẪU NHANH", "QUICK SAMPLES")
+                + "\n\n" + LabLocalization.Text("QUICK SAMPLES", "QUICK SAMPLES")
                 + "\n" + (game == null ? string.Empty : game.QuickChemicalLegend())
-                + "\n\n" + LabLocalization.Text("Tab / Q  Đóng bảng", "Tab / Q  Close board");
+                + "\n\n" + LabLocalization.Text("Tab / Q  Close board", "Tab / Q  Close board");
         }
 
         public void SetInteractionPrompt(string prompt, bool aimingAtVessel = false)
@@ -457,10 +457,10 @@ namespace ChemistryLab.Desktop
             if (updateLabels)
             {
                 SetButtonLabel("Touch Collect Button",
-                    session == null ? "C · THU HỒI" : "C · DỌN CỐC",
+                    session == null ? "C · COLLECT" : "C · CLEAR VESSEL",
                     session == null ? "C · COLLECT" : "C · CLEAR VESSEL");
                 SetButtonLabel("Inspector Collect Button",
-                    session == null ? "THU HỒI" : "DỌN CỐC",
+                    session == null ? "COLLECT" : "CLEAR VESSEL",
                     session == null ? "COLLECT" : "CLEAR VESSEL");
                 if (vesselAimed)
                 {
@@ -478,17 +478,17 @@ namespace ChemistryLab.Desktop
             titrationResultPanel.SetActive(complete);
             if (active)
             {
-                buretteText.text = LabLocalization.Text("ỐNG BURET · ", "BURETTE · ")
+                buretteText.text = LabLocalization.Text("BURETTE · ", "BURETTE · ")
                     + session.ReadingMl.ToString("0.00") + " mL\npH " + pH.ToString("0.00")
-                    + LabLocalization.Text(" · Chỉ thị: ", " · Indicator: ")
-                    + LabLocalization.Text(pH >= 8.2d ? "hồng" : "không màu", pH >= 8.2d ? "pink" : "colourless");
+                    + LabLocalization.Text(" · Indicator: ", " · Indicator: ")
+                    + LabLocalization.Text(pH >= 8.2d ? "pink" : "colourless", pH >= 8.2d ? "pink" : "colourless");
             }
             if (complete)
             {
-                titrationResultText.text = LabLocalization.Text("HCl chưa biết: ", "Unknown HCl: ")
+                titrationResultText.text = LabLocalization.Text("Unknown HCl: ", "Unknown HCl: ")
                     + session.ResultMolarity.ToString("0.000") + " M · "
-                    + LabLocalization.Text("sai số ", "error ") + session.PercentError.ToString("0.0") + "%\n"
-                    + LabLocalization.Text("Nồng độ thật: ", "True molarity: ")
+                    + LabLocalization.Text("error ", "error ") + session.PercentError.ToString("0.0") + "%\n"
+                    + LabLocalization.Text("True molarity: ", "True molarity: ")
                     + session.TrueAnalyteMolarity.ToString("0.000") + " M";
             }
         }
@@ -516,13 +516,13 @@ namespace ChemistryLab.Desktop
                 ? "REACTION · " + DesktopLabGame.ZoneLabel(station)
                 : outcome.Title + " · " + DesktopLabGame.ZoneLabel(station);
             reactionEquationText.text = string.IsNullOrWhiteSpace(outcome.Equation)
-                ? LabLocalization.Text("Chưa xác định phương trình", "Equation not identified")
+                ? LabLocalization.Text("Equation not identified", "Equation not identified")
                 : outcome.Equation;
             reactionDetailsText.text =
-                LabLocalization.Text("ĐIỀU KIỆN  ", "CONDITIONS  ") + LocalizeCondition(outcome) + "\n"
-                + LabLocalization.Text("XÚC TÁC  ", "CATALYST  ") + LocalizeCatalyst(outcome.CatalystSummary) + "\n"
-                + LabLocalization.Text("HIỆN TƯỢNG  ", "OBSERVATION  ") + LocalizeObservation(outcome) + "\n"
-                + LabLocalization.Text("SPACE / E · BỎ QUA GÓC CẬN", "SPACE / E · SKIP CLOSE-UP");
+                LabLocalization.Text("CONDITIONS  ", "CONDITIONS  ") + LocalizeCondition(outcome) + "\n"
+                + LabLocalization.Text("CATALYST  ", "CATALYST  ") + LocalizeCatalyst(outcome.CatalystSummary) + "\n"
+                + LabLocalization.Text("OBSERVATION  ", "OBSERVATION  ") + LocalizeObservation(outcome) + "\n"
+                + LabLocalization.Text("SPACE / E · SKIP CLOSE-UP", "SPACE / E · SKIP CLOSE-UP");
             reactionOverlay.SetActive(true);
         }
 
@@ -547,7 +547,7 @@ namespace ChemistryLab.Desktop
         {
             if (quickSelectionText != null)
                 quickSelectionText.text = chemical == null
-                    ? LabLocalization.Text("1–9  CHỌN MẪU", "1–9  SELECT SAMPLE")
+                    ? LabLocalization.Text("1–9  SELECT SAMPLE", "1–9  SELECT SAMPLE")
                     : chemical.Formula;
             if (selectedFormulaText == null)
             {
@@ -558,12 +558,12 @@ namespace ChemistryLab.Desktop
             {
                 selectedFormulaText.color = LabTheme.UiFormula;
                 selectedFormulaText.text = "—";
-                selectedNameText.text = LabLocalization.Text("Chưa cầm mẫu", "No sample in hand");
+                selectedNameText.text = LabLocalization.Text("No sample in hand", "No sample in hand");
                 selectedDetailsText.text =
                     LabLocalization.Text(
-                        "Đến tủ hóa chất, đặt tâm ngắm lên một chai và nhấn E.\n\n"
-                        + "KHO ĐIỀU CHẾ\n" + inventoryCount
-                        + " lô · nhấn I để chọn lô đã lưu.",
+                        "Go to chemical storage, aim at a bottle, and press E.\n\n"
+                        + "SYNTHESIZED INVENTORY\n" + inventoryCount
+                        + " batch(es) · press I to select a saved batch.",
                         "Go to chemical storage, aim at a bottle and press E.\n\n"
                         + "SYNTHESIZED INVENTORY\n" + inventoryCount
                         + " batch(es) · press I to select a saved batch.");
@@ -574,29 +574,29 @@ namespace ChemistryLab.Desktop
             selectedFormulaText.text = chemical.Formula;
             selectedNameText.text = chemical.Name + " · " + chemical.PhaseLabel;
             selectedDetailsText.text =
-                LabLocalization.Text("ĐỊNH LƯỢNG\n", "AMOUNT\n")
-                + amountGrams.ToString("0.#") + LabLocalization.Text(" g  ·  [ / ] để thay đổi\n\n", " g  ·  [ / ] to adjust\n\n")
-                + LabLocalization.Text("PHÂN LOẠI\n", "CLASS\n") + chemical.FamilyLabel + "\n\n"
-                + LabLocalization.Text("KHỐI LƯỢNG MOL\n", "MOLAR MASS\n") + chemical.MolarMass.ToString("0.000") + " g/mol\n\n"
-                + LabLocalization.Text("KHỐI LƯỢNG RIÊNG\n", "DENSITY\n") + chemical.Density + "\n\n"
-                + LabLocalization.Text("NÓNG CHẢY\n", "MELTING POINT\n") + chemical.MeltingPoint + "\n\n"
-                + LabLocalization.Text("SÔI / PHÂN HỦY\n", "BOILING / DECOMPOSITION\n") + chemical.BoilingPoint + "\n\n"
-                + LabLocalization.Text("NGOẠI QUAN\n", "APPEARANCE\n") + chemical.Appearance + "\n\n"
-                + LabLocalization.Text("ĐỘ TAN\n", "SOLUBILITY\n") + chemical.Solubility + "\n\n"
-                + LabLocalization.Text("TÍNH PHẢN ỨNG\n", "REACTIVITY\n") + chemical.ReactivitySummary + "\n\n"
-                + LabLocalization.Text("CẢNH BÁO\n", "HAZARDS\n") + chemical.Hazards + "\n\n"
-                + LabLocalization.Text("THAO TÁC\n", "HANDLING\n") + chemical.Handling + "\n\n"
-                + LabLocalization.Text("ỨNG DỤNG\n", "USE\n") + chemical.Use
-                + LabLocalization.Text("\n\nKHO ĐIỀU CHẾ\n", "\n\nSYNTHESIZED INVENTORY\n")
+                LabLocalization.Text("AMOUNT\n", "AMOUNT\n")
+                + amountGrams.ToString("0.#") + LabLocalization.Text(" g  ·  [ / ] to adjust\n\n", " g  ·  [ / ] to adjust\n\n")
+                + LabLocalization.Text("CLASS\n", "CLASS\n") + chemical.FamilyLabel + "\n\n"
+                + LabLocalization.Text("MOLAR MASS\n", "MOLAR MASS\n") + chemical.MolarMass.ToString("0.000") + " g/mol\n\n"
+                + LabLocalization.Text("DENSITY\n", "DENSITY\n") + chemical.Density + "\n\n"
+                + LabLocalization.Text("MELTING POINT\n", "MELTING POINT\n") + chemical.MeltingPoint + "\n\n"
+                + LabLocalization.Text("BOILING / DECOMPOSITION\n", "BOILING / DECOMPOSITION\n") + chemical.BoilingPoint + "\n\n"
+                + LabLocalization.Text("APPEARANCE\n", "APPEARANCE\n") + chemical.Appearance + "\n\n"
+                + LabLocalization.Text("SOLUBILITY\n", "SOLUBILITY\n") + chemical.Solubility + "\n\n"
+                + LabLocalization.Text("REACTIVITY\n", "REACTIVITY\n") + chemical.ReactivitySummary + "\n\n"
+                + LabLocalization.Text("HAZARDS\n", "HAZARDS\n") + chemical.Hazards + "\n\n"
+                + LabLocalization.Text("HANDLING\n", "HANDLING\n") + chemical.Handling + "\n\n"
+                + LabLocalization.Text("USE\n", "USE\n") + chemical.Use
+                + LabLocalization.Text("\n\nSYNTHESIZED INVENTORY\n", "\n\nSYNTHESIZED INVENTORY\n")
                 + (batch == null
                     ? inventoryCount + LabLocalization.Text(
-                        " lô · nhấn I để chọn lô đã lưu.",
+                        " batch(es) · press I to select a saved batch.",
                         " batch(es) · press I to select a saved batch.")
-                    : LabLocalization.Text("Lô ", "Batch ")
+                    : LabLocalization.Text("Batch ", "Batch ")
                       + batch.BatchId.Substring(0, Mathf.Min(8, batch.BatchId.Length))
-                      + LabLocalization.Text(" · còn ", " · remaining ") + batch.AvailableGrams.ToString("0.000") + " g"
-                      + LabLocalization.Text(" · tinh khiết ", " · purity ") + (batch.PurityFraction * 100f).ToString("0.0") + "%\n"
-                      + LabLocalization.Text("Nguồn: ", "Source: ") + batch.SourceEquation);
+                      + LabLocalization.Text(" · remaining ", " · remaining ") + batch.AvailableGrams.ToString("0.000") + " g"
+                      + LabLocalization.Text(" · purity ", " · purity ") + (batch.PurityFraction * 100f).ToString("0.0") + "%\n"
+                      + LabLocalization.Text("Source: ", "Source: ") + batch.SourceEquation);
         }
 
         public void SetSelectedElement(PeriodicElementDefinition element)
@@ -610,18 +610,18 @@ namespace ChemistryLab.Desktop
             selectedFormulaText.text = element.AtomicNumber + "  " + element.Symbol;
             selectedNameText.text = element.Name + " · " + element.CategoryLabel;
             selectedDetailsText.text =
-                LabLocalization.Text("NGUYÊN TỬ KHỐI\n", "ATOMIC MASS\n") + element.AtomicMass.ToString("0.###") + " u\n\n"
-                + LabLocalization.Text("CHU KỲ / NHÓM\n", "PERIOD / GROUP\n") + element.Period + " / "
-                + (element.Group <= 0 ? LabLocalization.Text("họ actini", "actinide") : element.Group.ToString()) + "\n\n"
-                + LabLocalization.Text("CẤU HÌNH ELECTRON\n", "ELECTRON CONFIGURATION\n") + element.ElectronConfiguration + "\n\n"
-                + LabLocalization.Text("TRẠNG THÁI · 25 °C\n", "PHASE · 25 °C\n") + element.Phase + "\n\n"
-                + LabLocalization.Text("NGOẠI QUAN / MÀU\n", "APPEARANCE / COLOUR\n") + element.Appearance + "\n\n"
-                + LabLocalization.Text("KHỐI LƯỢNG RIÊNG\n", "DENSITY\n") + element.Density + "\n\n"
-                + LabLocalization.Text("NÓNG CHẢY\n", "MELTING POINT\n") + element.MeltingPoint + "\n\n"
-                + LabLocalization.Text("SÔI / THĂNG HOA\n", "BOILING / SUBLIMATION\n") + element.BoilingPoint + "\n\n"
-                + LabLocalization.Text("SỐ OXI HÓA PHỔ BIẾN\n", "COMMON OXIDATION STATES\n") + element.OxidationStates + "\n\n"
-                + LabLocalization.Text("TÍNH CHẤT HÓA HỌC\n", "CHEMICAL PROPERTIES\n") + element.ChemicalProperties + "\n\n"
-                + LabLocalization.Text("TRONG TỰ NHIÊN\n", "OCCURRENCE\n") + element.Occurrence;
+                LabLocalization.Text("ATOMIC MASS\n", "ATOMIC MASS\n") + element.AtomicMass.ToString("0.###") + " u\n\n"
+                + LabLocalization.Text("PERIOD / GROUP\n", "PERIOD / GROUP\n") + element.Period + " / "
+                + (element.Group <= 0 ? LabLocalization.Text("actinide", "actinide") : element.Group.ToString()) + "\n\n"
+                + LabLocalization.Text("ELECTRON CONFIGURATION\n", "ELECTRON CONFIGURATION\n") + element.ElectronConfiguration + "\n\n"
+                + LabLocalization.Text("PHASE · 25 °C\n", "PHASE · 25 °C\n") + element.Phase + "\n\n"
+                + LabLocalization.Text("APPEARANCE / COLOUR\n", "APPEARANCE / COLOUR\n") + element.Appearance + "\n\n"
+                + LabLocalization.Text("DENSITY\n", "DENSITY\n") + element.Density + "\n\n"
+                + LabLocalization.Text("MELTING POINT\n", "MELTING POINT\n") + element.MeltingPoint + "\n\n"
+                + LabLocalization.Text("BOILING / SUBLIMATION\n", "BOILING / SUBLIMATION\n") + element.BoilingPoint + "\n\n"
+                + LabLocalization.Text("COMMON OXIDATION STATES\n", "COMMON OXIDATION STATES\n") + element.OxidationStates + "\n\n"
+                + LabLocalization.Text("CHEMICAL PROPERTIES\n", "CHEMICAL PROPERTIES\n") + element.ChemicalProperties + "\n\n"
+                + LabLocalization.Text("OCCURRENCE\n", "OCCURRENCE\n") + element.Occurrence;
             ShowChemicalSection();
         }
 
@@ -637,40 +637,40 @@ namespace ChemistryLab.Desktop
             }
 
             vesselTitleText.text = titration
-                ? LabLocalization.Text("CHUẨN ĐỘ HCl", "HCl TITRATION")
+                ? LabLocalization.Text("HCl TITRATION", "HCl TITRATION")
                 : LabLocalization.IsEnglish
                     ? LocalizeReactionStatus(outcome.Status)
                     : outcome.Title;
             if (!titration && outcome.ProductCollected)
-                vesselTitleText.text = LabLocalization.Text("Đã thu · cần dọn bình", "Collected · cleanup required");
+                vesselTitleText.text = LabLocalization.Text("Collected · cleanup required", "Collected · cleanup required");
             vesselEquationText.text = titration
-                ? LabLocalization.Text("CHUẨN ĐỘ HCl BẰNG NaOH", "HCl TITRATION WITH NaOH")
+                ? LabLocalization.Text("HCl TITRATION WITH NaOH", "HCl TITRATION WITH NaOH")
                 : outcome.Equation;
 
             var builder = new StringBuilder();
             if (outcome.ReactionCommitted && !titration)
             {
-                builder.Append(LabLocalization.Text("PHẢN ỨNG ĐÃ GHI NHẬN · KHÔNG LẶP LẠI\n", "REACTION COMMITTED · NO REPLAY\n"));
+                builder.Append(LabLocalization.Text("REACTION COMMITTED · NO REPLAY\n", "REACTION COMMITTED · NO REPLAY\n"));
                 builder.Append(outcome.ProductCollected
-                    ? LabLocalization.Text("Đến bồn rửa để dọn trước lần thử tiếp theo.\n", "Use the sink before another experiment.\n")
-                    : LabLocalization.Text("Thu sản phẩm một lần, rồi dọn bình.\n", "Collect once, then clean up.\n"));
-                builder.Append(LabLocalization.Text("Đầu vào ghi nhận: ", "Recorded inputs: "));
+                    ? LabLocalization.Text("Use the sink before another experiment.\n", "Use the sink before another experiment.\n")
+                    : LabLocalization.Text("Collect once, then clean up.\n", "Collect once, then clean up.\n"));
+                builder.Append(LabLocalization.Text("Recorded inputs: ", "Recorded inputs: "));
                 builder.Append(outcome.RecordedInputGrams.ToString("0.000"));
-                builder.Append(LabLocalization.Text(" g · Đã thu: ", " g · Collected: "));
+                builder.Append(LabLocalization.Text(" g · Collected: ", " g · Collected: "));
                 builder.Append(outcome.CollectedProductGrams.ToString("0.000"));
-                builder.Append(LabLocalization.Text(" g\nChênh lệch: ", " g\nDifference: "));
+                builder.Append(LabLocalization.Text(" g\nDifference: ", " g\nDifference: "));
                 builder.Append(outcome.UnallocatedInputGrams.ToString("0.000"));
-                builder.Append(LabLocalization.Text(" g (chưa mô hình hóa dung môi/sản phẩm phụ).\n\n", " g (solvent/byproducts not modelled).\n\n"));
+                builder.Append(LabLocalization.Text(" g (solvent/byproducts not modelled).\n\n", " g (solvent/byproducts not modelled).\n\n"));
             }
-            builder.Append(LabLocalization.Text("VỊ TRÍ\n", "LOCATION\n"));
+            builder.Append(LabLocalization.Text("LOCATION\n", "LOCATION\n"));
             builder.Append(DesktopLabGame.ZoneLabel(station));
             builder.Append(outcome.ReactionCommitted && !titration
-                ? LabLocalization.Text("\n\nLỊCH SỬ ĐẦU VÀO\n", "\n\nRECORDED INPUTS\n")
-                : LabLocalization.Text("\n\nTHÀNH PHẦN\n", "\n\nCONTENTS\n"));
+                ? LabLocalization.Text("\n\nRECORDED INPUTS\n", "\n\nRECORDED INPUTS\n")
+                : LabLocalization.Text("\n\nCONTENTS\n", "\n\nCONTENTS\n"));
             if (additions == null || additions.Count == 0)
             {
                 builder.Append(LabLocalization.Text(
-                    "Cốc sạch — chưa nạp hóa chất",
+                    "Clean vessel — no chemicals loaded",
                     "Clean vessel — no chemical loaded"));
             }
             else
@@ -696,74 +696,74 @@ namespace ChemistryLab.Desktop
                 }
             }
 
-            builder.Append(LabLocalization.Text("\nĐIỀU KIỆN HIỆN TẠI\n", "\nCURRENT CONDITIONS\n"));
+            builder.Append(LabLocalization.Text("\nCURRENT CONDITIONS\n", "\nCURRENT CONDITIONS\n"));
             builder.Append(LocalizeCondition(outcome));
-            builder.Append(LabLocalization.Text("\nXÚC TÁC\n", "\nCATALYST\n"));
+            builder.Append(LabLocalization.Text("\nCATALYST\n", "\nCATALYST\n"));
             builder.Append(LocalizeCatalyst(outcome.CatalystSummary));
 
             if (titration)
             {
                 builder.Append(LabLocalization.Text(
-                    "\n\nBÌNH CHUẨN ĐỘ\nNhấn C để dọn bình; không có sản phẩm để thu.",
+                    "\n\nTITRATION VESSEL\nPress C to clear the vessel; there is no product to collect.",
                     "\n\nTITRATION VESSEL\nPress C to clear; no product is available to collect."));
             }
             else if (outcome.Status == ReactionStatus.Reaction)
             {
                 var limiting = RuntimeChemicalRegistry.GetChemical(outcome.LimitingChemicalId);
-                builder.Append(LabLocalization.Text("\nNGUỒN MÔ PHỎNG\n", "\nSIMULATION SOURCE\n"));
+                builder.Append(LabLocalization.Text("\nSIMULATION SOURCE\n", "\nSIMULATION SOURCE\n"));
                 builder.Append(outcome.GeneratedByRule
-                    ? LabLocalization.Text("Luật suy diễn · ", "Inference rule · ") + outcome.RuleFamily
-                    : LabLocalization.Text("Phản ứng mẫu đã duyệt", "Reviewed reference reaction"));
+                    ? LabLocalization.Text("Inference rule · ", "Inference rule · ") + outcome.RuleFamily
+                    : LabLocalization.Text("Reviewed reference reaction", "Reviewed reference reaction"));
                 if (outcome.IsRedox)
                 {
-                    builder.Append(LabLocalization.Text("\n\nOXI HÓA–KHỬ\n", "\n\nREDOX\n"));
+                    builder.Append(LabLocalization.Text("\n\nREDOX\n", "\n\nREDOX\n"));
                     builder.Append(outcome.ElectronTransferCount);
                     builder.Append(LabLocalization.Text(
-                        " e⁻ trao đổi sau khi quy đồng hai bán phản ứng",
+                        " e⁻ transferred after balancing the two half-reactions",
                         " e⁻ transferred after balancing both half-reactions"));
                 }
 
-                builder.Append(LabLocalization.Text("\n\nĐỘNG HỌC ƯỚC TÍNH\n", "\n\nESTIMATED KINETICS\n"));
+                builder.Append(LabLocalization.Text("\n\nESTIMATED KINETICS\n", "\n\nESTIMATED KINETICS\n"));
                 builder.Append(outcome.RateClass);
-                builder.Append(LabLocalization.Text(" · hệ số ", " · multiplier "));
+                builder.Append(LabLocalization.Text(" · multiplier ", " · multiplier "));
                 builder.Append(outcome.RateMultiplier.ToString("0.00"));
                 builder.Append("× · ");
                 builder.Append(outcome.EstimatedCompletionSeconds.ToString("0.0"));
                 builder.Append(" s");
                 if (outcome.GeneratedByRule)
                 {
-                    builder.Append(LabLocalization.Text("\n\nĐỘ TIN CẬY SẢN PHẨM\n", "\n\nPRODUCT CONFIDENCE\n"));
+                    builder.Append(LabLocalization.Text("\n\nPRODUCT CONFIDENCE\n", "\n\nPRODUCT CONFIDENCE\n"));
                     builder.Append(outcome.ProductConfidence);
-                    builder.Append(LabLocalization.Text("\n\nCƠ SỞ ƯỚC TÍNH\n", "\n\nESTIMATION BASIS\n"));
+                    builder.Append(LabLocalization.Text("\n\nESTIMATION BASIS\n", "\n\nESTIMATION BASIS\n"));
                     builder.Append(outcome.GeneratedPropertyBasis);
                     if (outcome.ProductHazards != ChemicalHazardFlags.None)
                     {
-                        builder.Append(LabLocalization.Text("\n\nCỜ NGUY HẠI SẢN PHẨM\n", "\n\nPRODUCT HAZARD FLAGS\n"));
+                        builder.Append(LabLocalization.Text("\n\nPRODUCT HAZARD FLAGS\n", "\n\nPRODUCT HAZARD FLAGS\n"));
                         builder.Append(outcome.ProductHazards);
                     }
                 }
 
-                builder.Append(LabLocalization.Text("\n\nCHẤT GIỚI HẠN\n", "\n\nLIMITING REAGENT\n"));
+                builder.Append(LabLocalization.Text("\n\nLIMITING REAGENT\n", "\n\nLIMITING REAGENT\n"));
                 builder.Append(limiting == null ? "—" : limiting.Formula);
-                builder.Append(LabLocalization.Text("\n\nSẢN LƯỢNG LÝ THUYẾT\n", "\n\nTHEORETICAL YIELD\n"));
+                builder.Append(LabLocalization.Text("\n\nTHEORETICAL YIELD\n", "\n\nTHEORETICAL YIELD\n"));
                 builder.Append(outcome.TheoreticalProductGrams.ToString("0.000"));
-                builder.Append(LabLocalization.Text(" g\n\nƯỚC TÍNH THU ĐƯỢC\n", " g\n\nESTIMATED RECOVERY\n"));
+                builder.Append(LabLocalization.Text(" g\n\nESTIMATED RECOVERY\n", " g\n\nESTIMATED RECOVERY\n"));
                 builder.Append(outcome.EstimatedProductGrams.ToString("0.000"));
-                builder.Append(LabLocalization.Text(" g\n\nĐỘ TINH KHIẾT LÔ\n", " g\n\nBATCH PURITY\n"));
+                builder.Append(LabLocalization.Text(" g\n\nBATCH PURITY\n", " g\n\nBATCH PURITY\n"));
                 builder.Append((outcome.ProductPurity * 100f).ToString("0.0"));
-                builder.Append(LabLocalization.Text("%\n\nTHU SẢN PHẨM\n", "%\n\nCOLLECT PRODUCT\n"));
-                builder.Append(outcome.ProductCollected ? LabLocalization.Text("Đã thu; cần dọn bình.", "Already collected; cleanup required.") : outcome.Effect == ReactionEffect.Gas
+                builder.Append(LabLocalization.Text("%\n\nCOLLECT PRODUCT\n", "%\n\nCOLLECT PRODUCT\n"));
+                builder.Append(outcome.ProductCollected ? LabLocalization.Text("Already collected; cleanup required.", "Already collected; cleanup required.") : outcome.Effect == ReactionEffect.Gas
                     ? LabLocalization.Text(
-                        "C · cần tủ hút + hệ rửa khí đã nối",
+                        "C · requires the fume hood and connected gas trap",
                         "C · requires fume hood + connected gas trap")
                     : LabLocalization.Text(
-                        "C hoặc nhấn E tại bình khi tay trống",
+                        "C or press E at the vessel with empty hands",
                         "C or press E at the vessel with empty hands"));
-                builder.Append(LabLocalization.Text("\n\nQUAN SÁT\n", "\n\nOBSERVATION\n"));
+                builder.Append(LabLocalization.Text("\n\nOBSERVATION\n", "\n\nOBSERVATION\n"));
                 builder.Append(LocalizeObservation(outcome));
                 if (outcome.Hazard != null)
                 {
-                    builder.Append(LabLocalization.Text("\n\nKHÍ / HƠI NGUY HIỂM\n", "\n\nHAZARDOUS GAS / VAPOUR\n"));
+                    builder.Append(LabLocalization.Text("\n\nHAZARDOUS GAS / VAPOUR\n", "\n\nHAZARDOUS GAS / VAPOUR\n"));
                     builder.Append(outcome.Hazard.Formula);
                     builder.Append(" · ");
                     builder.Append(outcome.Hazard.Severity);
@@ -773,14 +773,15 @@ namespace ChemistryLab.Desktop
             }
             else
             {
-                builder.Append(LabLocalization.Text("\n\nTRẠNG THÁI\n", "\n\nSTATUS\n"));
+                builder.Append(LabLocalization.Text("\n\nSTATUS\n", "\n\nSTATUS\n"));
                 builder.Append(LocalizeObservation(outcome));
             }
 
-            builder.Append(LabLocalization.Text("\n\nAN TOÀN / XỬ LÝ\n", "\n\nSAFETY / HANDLING\n"));
-            builder.Append(LabLocalization.IsEnglish
-                ? "Follow the PPE, ventilation and isolation warnings shown by the safety system."
-                : outcome.Safety);
+            if (!DesktopLabGame.StudentMode)
+            {
+                builder.Append("\n\nSAFETY / HANDLING\n");
+                builder.Append(outcome.Safety);
+            }
             vesselDetailsText.text = builder.ToString();
         }
 
@@ -899,18 +900,18 @@ namespace ChemistryLab.Desktop
         public void RefreshLanguage()
         {
             DisplayLanguage = LabLocalization.Current;
-            SetNamedText("Pause Title", "TẠM DỪNG THỰC HÀNH", "PRACTICAL PAUSED");
+            SetNamedText("Pause Title", "PRACTICAL PAUSED", "PRACTICAL PAUSED");
             SetNamedText(
                 "Pause Copy",
-                "MỤC TIÊU HIỆN TẠI\n"
-                + "Tạo kết tủa xanh Cu(OH)₂ từ CuSO₄·5H₂O và NaOH trên bàn giữa.\n\n"
-                + "QUY TRÌNH VẬT LÝ\n"
-                + "Lấy chai → đặt xuống khay cạnh bình → nhấn E tại bình để nạp.\n"
-                + "Phản ứng không xảy ra khi hóa chất còn trên tay.\n\n"
-                + "ĐIỀU KHIỂN\n"
-                + "Chuột — nhìn    WASD — đi    Shift — chạy    E — tương tác\n"
-                + "1–9 — chọn mẫu    V — dữ liệu    F — nạp / quạt    R — gia nhiệt\n"
-                + "Page Up / Down — nhiệt độ    F8 — pha loãng    SPACE — bỏ qua góc cận",
+                "CURRENT OBJECTIVE\n"
+                + "Create blue Cu(OH)₂ precipitate from CuSO₄·5H₂O and NaOH at the central bench.\n\n"
+                + "PHYSICAL WORKFLOW\n"
+                + "Take bottle → stage it on the tray beside the vessel → press E at the vessel to load it.\n"
+                + "A reaction does not occur while a chemical is still in your hand.\n\n"
+                + "CONTROLS\n"
+                + "Mouse — look    WASD — move    Shift — run    E — interact\n"
+                + "1–9 — samples    V — data    F — load / fan    R — heat\n"
+                + "Page Up / Down — temperature    F8 — dilute    SPACE — skip close-up",
                 "CURRENT OBJECTIVE\n"
                 + "Create blue Cu(OH)₂ precipitate from CuSO₄·5H₂O and NaOH at the central bench.\n\n"
                 + "PHYSICAL WORKFLOW\n"
@@ -920,62 +921,62 @@ namespace ChemistryLab.Desktop
                 + "Mouse — look    WASD — move    Shift — run    E — interact\n"
                 + "1–9 — samples    V — data    F — load / fan    R — heat\n"
                 + "Page Up / Down — temperature    F8 — dilute    SPACE — skip close-up");
-            SetNamedText("Main Menu Eyebrow", "MÔ PHỎNG HÓA HỌC · PHÒNG THÍ NGHIỆM 3D", "CHEMISTRY SIMULATION · 3D LABORATORY");
+            SetNamedText("Main Menu Eyebrow", "CHEMISTRY SIMULATION · 3D LABORATORY", "CHEMISTRY SIMULATION · 3D LABORATORY");
             SetNamedText(
                 "Main Menu Copy",
-                "Tự do khám phá hóa chất, điều kiện phản ứng và an toàn phòng thí nghiệm.\n\n"
-                + "NHIỆM VỤ KHỞI ĐẦU\n"
-                + "Lấy CuSO₄·5H₂O và NaOH, đặt từng mẫu lên khay cạnh bình rồi nạp để tạo Cu(OH)₂ màu xanh.",
+                "Freely explore chemicals, reaction conditions and laboratory safety.\n\n"
+                + "STARTER MISSION\n"
+                + "Take CuSO₄·5H₂O and NaOH, stage each sample on the vessel tray, then load them to form blue Cu(OH)₂.",
                 "Freely explore chemicals, reaction conditions and laboratory safety.\n\n"
                 + "STARTER MISSION\n"
                 + "Take CuSO₄·5H₂O and NaOH, stage each sample on the vessel tray, then load them to form blue Cu(OH)₂.");
-            SetNamedText("Settings Title", "CÀI ĐẶT", "SETTINGS");
+            SetNamedText("Settings Title", "SETTINGS", "SETTINGS");
             SetNamedText(
                 "Settings Copy",
-                "Các thay đổi được lưu tự động cho lần chạy tiếp theo.",
+                "Changes are saved automatically for the next session.",
                 "Changes are saved automatically for the next session.");
             SetNamedText(
                 "Movement Controls",
-                "WASD DI CHUYỂN   1–9 CHỌN MẪU   E LẤY/ĐẶT   F NẠP/KHÍ   R GIA NHIỆT   TAB/Q NHIỆM VỤ   Z/CUỘN ZOOM",
+                "WASD MOVE   1–9 SAMPLE   E TAKE/STAGE   F LOAD/TRAP   R HEAT   TAB/Q MISSIONS   Z/SCROLL ZOOM",
                 "WASD MOVE   1–9 SAMPLE   E TAKE/STAGE   F LOAD/TRAP   R HEAT   TAB/Q MISSIONS   Z/SCROLL ZOOM");
             UpdateSecondaryControls();
             if (quickSelectionText != null && (quickSelectionText.text.Contains("CHỌN MẪU")
                 || quickSelectionText.text.Contains("SELECT SAMPLE")))
-                quickSelectionText.text = LabLocalization.Text("1–9  CHỌN MẪU", "1–9  SELECT SAMPLE");
+                quickSelectionText.text = LabLocalization.Text("1–9  SELECT SAMPLE", "1–9  SELECT SAMPLE");
             RefreshMissionBoard();
-            SetButtonLabel("Help Button", "HƯỚNG DẪN · ESC", "GUIDE · ESC");
-            SetButtonLabel("Resume Button", "BẮT ĐẦU / TIẾP TỤC THỰC HÀNH", "START / RESUME PRACTICAL");
-            SetButtonLabel("Settings Button", "CÀI ĐẶT", "SETTINGS");
-            SetButtonLabel("Back To Main Menu Button", "VỀ MÀN HÌNH CHÍNH", "BACK TO MAIN MENU");
-            SetButtonLabel("Start Game Button", "BẮT ĐẦU / TIẾP TỤC", "START / CONTINUE");
-            SetButtonLabel("Main Menu Settings Button", "CÀI ĐẶT", "SETTINGS");
-            SetButtonLabel("Main Menu Quit Button", "THOÁT RA DESKTOP", "QUIT TO DESKTOP");
-            SetButtonLabel("Settings Back Button", "QUAY LẠI", "BACK");
-            SetButtonLabel("Reaction Skip Button", "BỎ QUA", "SKIP");
-            SetButtonLabel("Touch Interact Button", "E · TƯƠNG TÁC", "E · INTERACT");
-            SetButtonLabel("Touch Inspect Button", "V · PHÂN TÍCH", "V · INSPECT");
-            SetButtonLabel("Touch Put Away Button", "BS · CẤT MẪU", "BS · PUT AWAY");
-            SetNamedText("Inspector Title", "BẢNG PHÂN TÍCH · V ĐỂ ĐÓNG", "ANALYSIS · V TO CLOSE");
-            SetButtonLabel("Touch Pause Button", "ESC · DỪNG", "ESC · PAUSE");
+            SetButtonLabel("Help Button", "GUIDE · ESC", "GUIDE · ESC");
+            SetButtonLabel("Resume Button", "START / RESUME PRACTICAL", "START / RESUME PRACTICAL");
+            SetButtonLabel("Settings Button", "SETTINGS", "SETTINGS");
+            SetButtonLabel("Back To Main Menu Button", "BACK TO MAIN MENU", "BACK TO MAIN MENU");
+            SetButtonLabel("Start Game Button", "START / CONTINUE", "START / CONTINUE");
+            SetButtonLabel("Main Menu Settings Button", "SETTINGS", "SETTINGS");
+            SetButtonLabel("Main Menu Quit Button", "QUIT TO DESKTOP", "QUIT TO DESKTOP");
+            SetButtonLabel("Settings Back Button", "BACK", "BACK");
+            SetButtonLabel("Reaction Skip Button", "SKIP", "SKIP");
+            SetButtonLabel("Touch Interact Button", "E · INTERACT", "E · INTERACT");
+            SetButtonLabel("Touch Inspect Button", "V · INSPECT", "V · INSPECT");
+            SetButtonLabel("Touch Put Away Button", "BS · PUT AWAY", "BS · PUT AWAY");
+            SetNamedText("Inspector Title", "ANALYSIS · V TO CLOSE", "ANALYSIS · V TO CLOSE");
+            SetButtonLabel("Touch Pause Button", "ESC · PAUSE", "ESC · PAUSE");
             SetButtonLabel("Touch Amount Minus Button", "[ -1g", "[ -1g");
             SetButtonLabel("Touch Amount Plus Button", "] +1g", "] +1g");
-            SetButtonLabel("Touch Heat Button", "NHIỆT +", "HEAT +");
-            SetButtonLabel("Touch Cool Button", "NHIỆT -", "COOL -");
-            SetButtonLabel("Touch Dilute Button", "F8 · LOÃNG", "F8 · DILUTE");
-            SetButtonLabel("Touch Collect Button", "C · THU HỒI", "C · COLLECT");
-            SetButtonLabel("Touch Inventory Button", "I · KHO", "I · INVENTORY");
-            SetButtonLabel("Inspector Close Button", "ĐÓNG · V", "CLOSE · V");
+            SetButtonLabel("Touch Heat Button", "HEAT +", "HEAT +");
+            SetButtonLabel("Touch Cool Button", "COOL -", "COOL -");
+            SetButtonLabel("Touch Dilute Button", "F8 · DILUTE", "F8 · DILUTE");
+            SetButtonLabel("Touch Collect Button", "C · COLLECT", "C · COLLECT");
+            SetButtonLabel("Touch Inventory Button", "I · INVENTORY", "I · INVENTORY");
+            SetButtonLabel("Inspector Close Button", "CLOSE · V", "CLOSE · V");
             SetButtonLabel("Inspector Heat Button", "+25°C", "+25°C");
             SetButtonLabel("Inspector Cool Button", "-25°C", "-25°C");
-            SetButtonLabel("Inspector Dilute Button", "LOÃNG", "DILUTE");
-            SetButtonLabel("Inspector Collect Button", "THU HỒI", "COLLECT");
-            SetButtonLabel("Inspector Put Away Button", "CẤT MẪU", "PUT AWAY");
-            SetButtonLabel("Inspector Inventory Button", "KHO", "BATCH");
+            SetButtonLabel("Inspector Dilute Button", "DILUTE", "DILUTE");
+            SetButtonLabel("Inspector Collect Button", "COLLECT", "COLLECT");
+            SetButtonLabel("Inspector Put Away Button", "PUT AWAY", "PUT AWAY");
+            SetButtonLabel("Inspector Inventory Button", "BATCH", "BATCH");
             if (languageButtonText != null)
             {
                 languageButtonText.text = LabLocalization.IsEnglish
                     ? "LANGUAGE · ENGLISH"
-                    : "NGÔN NGỮ · TIẾNG VIỆT";
+                    : "LANGUAGE · ENGLISH";
             }
             SetTitrationDisplay(displayedTitrationSession, displayedTitrationPH, true);
         }
@@ -985,31 +986,31 @@ namespace ChemistryLab.Desktop
             if (accessibilityText != null)
             {
                 accessibilityText.text = reducedMotion
-                    ? LabLocalization.Text("F10 · MOTION GIẢM", "F10 · REDUCED MOTION")
-                    : LabLocalization.Text("F10 · MOTION ĐẦY", "F10 · FULL MOTION");
+                    ? LabLocalization.Text("F10 · REDUCED MOTION", "F10 · REDUCED MOTION")
+                    : LabLocalization.Text("F10 · FULL MOTION", "F10 · FULL MOTION");
             }
 
             if (reducedMotionButtonText != null)
             {
                 reducedMotionButtonText.text = reducedMotion
-                    ? LabLocalization.Text("GIẢM CHUYỂN ĐỘNG · BẬT", "REDUCED MOTION · ON")
-                    : LabLocalization.Text("GIẢM CHUYỂN ĐỘNG · TẮT", "REDUCED MOTION · OFF");
+                    ? LabLocalization.Text("REDUCED MOTION · ON", "REDUCED MOTION · ON")
+                    : LabLocalization.Text("REDUCED MOTION · OFF", "REDUCED MOTION · OFF");
             }
         }
 
         public void SetAudioState(bool enabled)
         {
             var state = enabled
-                ? LabLocalization.Text("BẬT", "ON")
-                : LabLocalization.Text("TẮT", "OFF");
+                ? LabLocalization.Text("ON", "ON")
+                : LabLocalization.Text("OFF", "OFF");
             if (audioStatusText != null)
             {
-                audioStatusText.text = LabLocalization.Text("F9 · ÂM ", "F9 · AUDIO ") + state;
+                audioStatusText.text = LabLocalization.Text("F9 · AUDIO ", "F9 · AUDIO ") + state;
             }
 
             if (audioButtonText != null)
             {
-                audioButtonText.text = LabLocalization.Text("ÂM THANH · ", "AUDIO · ") + state;
+                audioButtonText.text = LabLocalization.Text("AUDIO · ", "AUDIO · ") + state;
             }
         }
 
@@ -1018,8 +1019,8 @@ namespace ChemistryLab.Desktop
             if (fullscreenButtonText != null)
             {
                 fullscreenButtonText.text = fullscreen
-                    ? LabLocalization.Text("MÀN HÌNH · TOÀN MÀN HÌNH", "DISPLAY · FULLSCREEN")
-                    : LabLocalization.Text("MÀN HÌNH · CỬA SỔ", "DISPLAY · WINDOWED");
+                    ? LabLocalization.Text("DISPLAY · FULLSCREEN", "DISPLAY · FULLSCREEN")
+                    : LabLocalization.Text("DISPLAY · WINDOWED", "DISPLAY · WINDOWED");
             }
         }
 
@@ -1135,7 +1136,7 @@ namespace ChemistryLab.Desktop
             CreateButton(
                 "Help Button",
                 topBar.transform,
-                "HƯỚNG DẪN · ESC",
+                "GUIDE · ESC",
                 new Vector2(20f, 9f),
                 new Vector2(220f, 51f),
                 game.OpenHelpFromUi);
@@ -1143,7 +1144,7 @@ namespace ChemistryLab.Desktop
             zoneText = CreateText(
                 "Zone",
                 topBar.transform,
-                "Bàn phản ứng",
+                "Reaction bench",
                 bodyFont,
                 14,
                 FontStyle.Normal,
@@ -1171,7 +1172,7 @@ namespace ChemistryLab.Desktop
             safetyText = CreateText(
                 "Safety",
                 topBar.transform,
-                "AN TOÀN",
+                "SAFE",
                 bodyFont,
                 13,
                 FontStyle.Bold,
@@ -1196,7 +1197,7 @@ namespace ChemistryLab.Desktop
             missionText = CreateText(
                 "Mission Text",
                 missionPanel.transform,
-                "NHIỆM VỤ ĐANG GHIM\nTạo kết tủa xanh Cu(OH)₂",
+                "PINNED MISSION\nCreate blue Cu(OH)₂ precipitate",
                 bodyFont,
                 15,
                 FontStyle.Bold,
@@ -1294,7 +1295,7 @@ namespace ChemistryLab.Desktop
             reactionTitleText = CreateText(
                 "Reaction Presentation Title",
                 reactionOverlay.transform,
-                "PHẢN ỨNG",
+                "REACTION",
                 displayFont,
                 20,
                 FontStyle.Bold,
@@ -1335,7 +1336,7 @@ namespace ChemistryLab.Desktop
             reactionEquationText.raycastTarget = false;
             reactionDetailsText.raycastTarget = false;
             var skipButton = CreateButton("Reaction Skip Button", reactionOverlay.transform,
-                LabLocalization.Text("BỎ QUA", "SKIP"), new Vector2(-172f, 8f), new Vector2(-8f, 60f),
+                LabLocalization.Text("SKIP", "SKIP"), new Vector2(-172f, 8f), new Vector2(-8f, 60f),
                 () => { if (game != null) game.SkipReactionCamera(); });
             var skipRect = skipButton.GetComponent<RectTransform>();
             skipRect.anchorMin = new Vector2(1f, 0f);
@@ -1368,7 +1369,7 @@ namespace ChemistryLab.Desktop
             CreateText(
                 "Movement Controls",
                 footer.transform,
-                "WASD DI CHUYỂN   1–9 CHỌN MẪU   E LẤY/ĐẶT   F NẠP/KHÍ   R GIA NHIỆT   TAB/Q NHIỆM VỤ   Z/CUỘN ZOOM",
+                "WASD MOVE   1–9 SAMPLE   E TAKE/STAGE   F LOAD/TRAP   R HEAT   TAB/Q MISSIONS   Z/SCROLL ZOOM",
                 bodyFont,
                 15,
                 FontStyle.Bold,
@@ -1380,7 +1381,7 @@ namespace ChemistryLab.Desktop
                 Vector2.zero);
 
             quickSelectionText = CreateText("Quick Selection", footer.transform,
-                LabLocalization.Text("1–9  CHỌN MẪU", "1–9  SELECT SAMPLE"),
+                LabLocalization.Text("1–9  SELECT SAMPLE", "1–9  SELECT SAMPLE"),
                 monoFont, 13, FontStyle.Bold, LabTheme.UiEquation, TextAnchor.MiddleRight,
                 new Vector2(0.87f, 0.48f), Vector2.one,
                 Vector2.zero, new Vector2(-20f, 0f));
@@ -1402,7 +1403,7 @@ namespace ChemistryLab.Desktop
             audioStatusText = CreateText(
                 "Audio Control",
                 footer.transform,
-                "F9 · ÂM BẬT",
+                "F9 · AUDIO ON",
                 bodyFont,
                 12,
                 FontStyle.Bold,
@@ -1416,7 +1417,7 @@ namespace ChemistryLab.Desktop
             accessibilityText = CreateText(
                 "Accessibility",
                 footer.transform,
-                "F10 · MOTION ĐẦY",
+                "F10 · FULL MOTION",
                 bodyFont,
                 14,
                 FontStyle.Normal,
@@ -1428,7 +1429,7 @@ namespace ChemistryLab.Desktop
                 Vector2.zero);
 
             secondaryControlsText = CreateText("Secondary Controls", footer.transform,
-                LabLocalization.Text("V PHÂN TÍCH   BACKSPACE CẤT MẪU   PG↑/↓ NHIỆT   C THU   ESC DỪNG",
+                LabLocalization.Text("V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE",
                     "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE"),
                 bodyFont, 14, FontStyle.Normal, LabTheme.UiText, TextAnchor.MiddleRight,
                 new Vector2(0.58f, 0f), new Vector2(1f, 0.46f),
@@ -1443,7 +1444,7 @@ namespace ChemistryLab.Desktop
                 LabTheme.WithAlpha(LabTheme.UiCard, .94f));
             AddOutline(burettePanel, LabTheme.WithAlpha(LabTheme.UiBorderGlow, .42f), new Vector2(1f, -1f));
             buretteText = CreateText("Burette Readout", burettePanel.transform,
-                LabLocalization.Text("ỐNG BURET", "BURETTE"), bodyFont, 15, FontStyle.Bold,
+                LabLocalization.Text("BURETTE", "BURETTE"), bodyFont, 15, FontStyle.Bold,
                 LabTheme.UiText, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one,
                 new Vector2(12f, 6f), new Vector2(-12f, -6f));
 
@@ -1453,7 +1454,7 @@ namespace ChemistryLab.Desktop
                 LabTheme.WithAlpha(LabTheme.UiCard, .97f));
             AddOutline(titrationResultPanel, LabTheme.WithAlpha(LabTheme.UiEquation, .52f), new Vector2(1f, -1f));
             titrationResultText = CreateText("Titration Result", titrationResultPanel.transform,
-                LabLocalization.Text("KẾT QUẢ CHUẨN ĐỘ", "TITRATION RESULT"), bodyFont, 15,
+                LabLocalization.Text("TITRATION RESULT", "TITRATION RESULT"), bodyFont, 15,
                 FontStyle.Bold, LabTheme.UiEquation, TextAnchor.MiddleCenter,
                 Vector2.zero, Vector2.one, new Vector2(12f, 6f), new Vector2(-12f, -6f));
             burettePanel.SetActive(false);
@@ -1470,25 +1471,25 @@ namespace ChemistryLab.Desktop
             if (vesselAimed && displayedTitrationSession != null)
             {
                 secondaryControlsText.text = LabLocalization.Text(
-                    "V DỮ LIỆU · N CHUẨN ĐỘ · T NHỎ/GIỮ · C DỌN · ESC",
+                    "V DATA · N TITRATE · T TAP/HOLD · C CLEAR · ESC",
                     "V DATA · N TITRATE · T TAP/HOLD · C CLEAR · ESC");
             }
             else if (vesselAimed)
             {
                 secondaryControlsText.text = LabLocalization.Text(
-                    "V DỮ LIỆU · BS CẤT · PG NHIỆT · C THU · N CHUẨN ĐỘ · T NHỎ/GIỮ · ESC",
+                    "V DATA · BS STOW · PG HEAT · C COLLECT · N TITRATE · T TAP/HOLD · ESC",
                     "V DATA · BS STOW · PG HEAT · C COLLECT · N TITRATE · T TAP/HOLD · ESC");
             }
             else if (displayedTitrationSession != null)
             {
                 secondaryControlsText.text = LabLocalization.Text(
-                    "V PHÂN TÍCH   BS CẤT MẪU   PG NHIỆT   C DỌN CỐC   ESC DỪNG",
+                    "V INSPECT   BS STOW   PG HEAT   C CLEAR VESSEL   ESC PAUSE",
                     "V INSPECT   BS STOW   PG HEAT   C CLEAR VESSEL   ESC PAUSE");
             }
             else
             {
                 secondaryControlsText.text = LabLocalization.Text(
-                    "V PHÂN TÍCH   BACKSPACE CẤT MẪU   PG↑/↓ NHIỆT   C THU   ESC DỪNG",
+                    "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE",
                     "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE");
             }
             secondaryControlsText.fontSize = vesselAimed ? 12 : 14;
@@ -1538,7 +1539,7 @@ namespace ChemistryLab.Desktop
             debugText = CreateText(
                 "Debug Values",
                 debugPanel.transform,
-                "Đang đọc trạng thái runtime…",
+                "Reading runtime state…",
                 monoFont,
                 13,
                 FontStyle.Normal,
@@ -1566,8 +1567,8 @@ namespace ChemistryLab.Desktop
             playerSafetyText = CreateText(
                 "Safety State",
                 panel.transform,
-                "SỨC KHỎE  100 / 100     TÍN DỤNG  1200\n"
-                + "MẶT NẠ  CHƯA MUA     BÌNH CÁCH LY  CHƯA NỐI\nChưa ghi nhận sự cố.",
+                "HEALTH  100 / 100     CREDITS  1200\n"
+                + "RESPIRATOR  NOT OWNED     GAS TRAP  DISCONNECTED\nNo incident recorded.",
                 bodyFont,
                 13,
                 FontStyle.Bold,
@@ -1581,7 +1582,7 @@ namespace ChemistryLab.Desktop
             var respiratorButton = CreateButton(
                 "Respirator Button",
                 panel.transform,
-                "PPE / F6 · MUA · 250",
+                "PPE / F6 · BUY · 250",
                 new Vector2(18f, 12f),
                 new Vector2(191f, 50f),
                 () => { if (game.Player != null) game.Player.DispatchRespirator(); });
@@ -1590,7 +1591,7 @@ namespace ChemistryLab.Desktop
             var trapButton = CreateButton(
                 "Gas Trap Button",
                 panel.transform,
-                "HỆ RỬA KHÍ / F7 · NỐI",
+                "GAS TRAP / F7 · CONNECT",
                 new Vector2(203f, 12f),
                 new Vector2(380f, 50f),
                 () => { if (game.Player != null) game.Player.DispatchGasTrap(); });
@@ -1709,7 +1710,7 @@ namespace ChemistryLab.Desktop
             touchInteractButton = CreateButton(
                 "Touch Interact Button",
                 rightActions.transform,
-                "E · TƯƠNG TÁC",
+                "E · INTERACT",
                 new Vector2(0f, 0f),
                 new Vector2(180f, 54f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchInteract(); });
@@ -1722,7 +1723,7 @@ namespace ChemistryLab.Desktop
             touchInspectButton = CreateButton(
                 "Touch Inspect Button",
                 rightActions.transform,
-                "V · PHÂN TÍCH",
+                "V · INSPECT",
                 new Vector2(0f, 62f),
                 new Vector2(180f, 116f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchInspect(); });
@@ -1730,7 +1731,7 @@ namespace ChemistryLab.Desktop
             touchPutAwayButton = CreateButton(
                 "Touch Put Away Button",
                 rightActions.transform,
-                "BS · CẤT MẪU",
+                "BS · PUT AWAY",
                 new Vector2(0f, 124f),
                 new Vector2(180f, 178f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchPutAway(); });
@@ -1738,7 +1739,7 @@ namespace ChemistryLab.Desktop
             touchPauseButton = CreateButton(
                 "Touch Pause Button",
                 rightActions.transform,
-                "ESC · DỪNG",
+                "ESC · PAUSE",
                 new Vector2(0f, 186f),
                 new Vector2(180f, 240f),
                 () => { if (game != null) game.HandleEscape(); });
@@ -1778,7 +1779,7 @@ namespace ChemistryLab.Desktop
             touchHeatButton = CreateButton(
                 "Touch Heat Button",
                 bottomActions.transform,
-                "NHIỆT +",
+                "HEAT +",
                 new Vector2(144f, 2f),
                 new Vector2(218f, 50f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchTemperature(25f); });
@@ -1786,7 +1787,7 @@ namespace ChemistryLab.Desktop
             touchCoolButton = CreateButton(
                 "Touch Cool Button",
                 bottomActions.transform,
-                "NHIỆT -",
+                "COOL -",
                 new Vector2(222f, 2f),
                 new Vector2(296f, 50f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchTemperature(-25f); });
@@ -1794,7 +1795,7 @@ namespace ChemistryLab.Desktop
             touchDiluteButton = CreateButton(
                 "Touch Dilute Button",
                 bottomActions.transform,
-                "F8 · LOÃNG",
+                "F8 · DILUTE",
                 new Vector2(300f, 2f),
                 new Vector2(382f, 50f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchDilute(); });
@@ -1802,7 +1803,7 @@ namespace ChemistryLab.Desktop
             touchCollectButton = CreateButton(
                 "Touch Collect Button",
                 bottomActions.transform,
-                "C · THU HỒI",
+                "C · COLLECT",
                 new Vector2(386f, 2f),
                 new Vector2(468f, 50f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchCollect(); });
@@ -1881,7 +1882,7 @@ namespace ChemistryLab.Desktop
             CreateText(
                 "Inspector Title",
                 rule.transform,
-                "BẢNG PHÂN TÍCH · V ĐỂ ĐÓNG",
+                "ANALYSIS · V TO CLOSE",
                 bodyFont,
                 13,
                 FontStyle.Bold,
@@ -1895,7 +1896,7 @@ namespace ChemistryLab.Desktop
             inspectorCloseButton = CreateButton(
                 "Inspector Close Button",
                 rule.transform,
-                "ĐÓNG · F",
+                "CLOSE · F",
                 new Vector2(296f, 14f),
                 new Vector2(398f, 58f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchInspect(); });
@@ -1921,7 +1922,7 @@ namespace ChemistryLab.Desktop
             selectedNameText = CreateText(
                 "Chemical Name",
                 selectedSection.transform,
-                "Chưa cầm mẫu",
+                "No sample in hand",
                 displayFont,
                 18,
                 FontStyle.Bold,
@@ -1935,7 +1936,7 @@ namespace ChemistryLab.Desktop
             selectedDetailsText = CreateText(
                 "Chemical Details",
                 selectedSection.transform,
-                "Đến tủ hóa chất và nhấn E để lấy mẫu.",
+                "Go to chemical storage and press E to pick up a sample.",
                 bodyFont,
                 15,
                 FontStyle.Normal,
@@ -1953,7 +1954,7 @@ namespace ChemistryLab.Desktop
             vesselTitleText = CreateText(
                 "Vessel Title",
                 vesselSection.transform,
-                "Cốc phản ứng sạch",
+                "Clean reaction vessel",
                 displayFont,
                 24,
                 FontStyle.Bold,
@@ -1981,7 +1982,7 @@ namespace ChemistryLab.Desktop
             vesselDetailsText = CreateText(
                 "Vessel Details",
                 vesselSection.transform,
-                "Cốc sạch — chưa nạp hóa chất.",
+                "Clean vessel — no chemicals loaded.",
                 bodyFont,
                 15,
                 FontStyle.Normal,
@@ -2033,7 +2034,7 @@ namespace ChemistryLab.Desktop
             inspectorDiluteButton = CreateButton(
                 "Inspector Dilute Button",
                 inspectorActions.transform,
-                "LOÃNG",
+                "DILUTE",
                 new Vector2(136f, 7f),
                 new Vector2(202f, 53f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchDilute(); });
@@ -2041,7 +2042,7 @@ namespace ChemistryLab.Desktop
             inspectorCollectButton = CreateButton(
                 "Inspector Collect Button",
                 inspectorActions.transform,
-                "THU HỒI",
+                "COLLECT",
                 new Vector2(206f, 7f),
                 new Vector2(276f, 53f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchCollect(); });
@@ -2049,7 +2050,7 @@ namespace ChemistryLab.Desktop
             inspectorPutAwayButton = CreateButton(
                 "Inspector Put Away Button",
                 inspectorActions.transform,
-                "CẤT MẪU",
+                "PUT AWAY",
                 new Vector2(280f, 7f),
                 new Vector2(344f, 53f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchPutAway(); });
@@ -2092,7 +2093,7 @@ namespace ChemistryLab.Desktop
             CreateText(
                 "Pause Title",
                 card.transform,
-                "TẠM DỪNG THỰC HÀNH",
+                "PRACTICAL PAUSED",
                 displayFont,
                 27,
                 FontStyle.Bold,
@@ -2106,15 +2107,15 @@ namespace ChemistryLab.Desktop
             CreateText(
                 "Pause Copy",
                 card.transform,
-                "MỤC TIÊU HIỆN TẠI\n"
-                + "Tạo kết tủa xanh Cu(OH)₂ từ CuSO₄·5H₂O và NaOH trên bàn giữa.\n\n"
-                + "QUY TRÌNH VẬT LÝ\n"
-                + "Lấy chai → đặt xuống khay cạnh bình → nhấn E tại bình để nạp.\n"
-                + "Phản ứng không xảy ra khi hóa chất còn trên tay.\n\n"
-                + "ĐIỀU KHIỂN\n"
-                + "Chuột — nhìn    WASD — đi    Shift — chạy    E — tương tác\n"
-                + "1–9 — chọn mẫu    V — dữ liệu    F — nạp / quạt    R — gia nhiệt\n"
-                + "Page Up / Down — nhiệt độ    F8 — pha loãng    SPACE — bỏ qua góc cận",
+                "CURRENT OBJECTIVE\n"
+                + "Create blue Cu(OH)₂ precipitate from CuSO₄·5H₂O and NaOH at the central bench.\n\n"
+                + "PHYSICAL WORKFLOW\n"
+                + "Take bottle → stage it on the tray beside the vessel → press E at the vessel to load it.\n"
+                + "A reaction does not occur while a chemical is still in your hand.\n\n"
+                + "CONTROLS\n"
+                + "Mouse — look    WASD — move    Shift — run    E — interact\n"
+                + "1–9 — samples    V — data    F — load / fan    R — heat\n"
+                + "Page Up / Down — temperature    F8 — dilute    SPACE — skip close-up",
                 bodyFont,
                 16,
                 FontStyle.Normal,
@@ -2128,7 +2129,7 @@ namespace ChemistryLab.Desktop
             resumeButton = CreateButton(
                 "Resume Button",
                 card.transform,
-                "BẮT ĐẦU / TIẾP TỤC THỰC HÀNH",
+                "START / RESUME PRACTICAL",
                 new Vector2(36f, 120f),
                 new Vector2(624f, 174f),
                 game.ResumeFromUi,
@@ -2137,7 +2138,7 @@ namespace ChemistryLab.Desktop
             CreateButton(
                 "Settings Button",
                 card.transform,
-                "CÀI ĐẶT",
+                "SETTINGS",
                 new Vector2(36f, 50f),
                 new Vector2(314f, 104f),
                 ShowSettingsFromPauseMenu);
@@ -2145,7 +2146,7 @@ namespace ChemistryLab.Desktop
             CreateButton(
                 "Back To Main Menu Button",
                 card.transform,
-                "VỀ MÀN HÌNH CHÍNH",
+                "BACK TO MAIN MENU",
                 new Vector2(336f, 50f),
                 new Vector2(624f, 104f),
                 game.ReturnToMainMenuFromUi);
@@ -2178,7 +2179,7 @@ namespace ChemistryLab.Desktop
             CreateText(
                 "Main Menu Eyebrow",
                 card.transform,
-                "MÔ PHỎNG HÓA HỌC · PHÒNG THÍ NGHIỆM 3D",
+                "CHEMISTRY SIMULATION · 3D LABORATORY",
                 bodyFont,
                 13,
                 FontStyle.Bold,
@@ -2206,9 +2207,9 @@ namespace ChemistryLab.Desktop
             CreateText(
                 "Main Menu Copy",
                 card.transform,
-                "Tự do khám phá hóa chất, điều kiện phản ứng và an toàn phòng thí nghiệm.\n\n"
-                + "NHIỆM VỤ KHỞI ĐẦU\n"
-                + "Lấy CuSO₄·5H₂O và NaOH, đặt từng mẫu lên khay cạnh bình rồi nạp để tạo Cu(OH)₂ màu xanh.",
+                "Freely explore chemicals, reaction conditions and laboratory safety.\n\n"
+                + "STARTER MISSION\n"
+                + "Take CuSO₄·5H₂O and NaOH, stage each sample on the vessel tray, then load them to form blue Cu(OH)₂.",
                 bodyFont,
                 16,
                 FontStyle.Normal,
@@ -2222,7 +2223,7 @@ namespace ChemistryLab.Desktop
             mainMenuStartButton = CreateButton(
                 "Start Game Button",
                 card.transform,
-                "BẮT ĐẦU / TIẾP TỤC",
+                "START / CONTINUE",
                 new Vector2(36f, 120f),
                 new Vector2(624f, 174f),
                 game.ResumeFromUi,
@@ -2231,7 +2232,7 @@ namespace ChemistryLab.Desktop
             CreateButton(
                 "Main Menu Settings Button",
                 card.transform,
-                "CÀI ĐẶT",
+                "SETTINGS",
                 new Vector2(36f, 50f),
                 new Vector2(314f, 104f),
                 ShowSettingsFromMainMenu);
@@ -2239,7 +2240,7 @@ namespace ChemistryLab.Desktop
             CreateButton(
                 "Main Menu Quit Button",
                 card.transform,
-                "THOÁT RA DESKTOP",
+                "QUIT TO DESKTOP",
                 new Vector2(336f, 50f),
                 new Vector2(624f, 104f),
                 game.QuitToDesktop);
@@ -2272,7 +2273,7 @@ namespace ChemistryLab.Desktop
             CreateText(
                 "Settings Title",
                 card.transform,
-                "CÀI ĐẶT",
+                "SETTINGS",
                 displayFont,
                 32,
                 FontStyle.Bold,
@@ -2286,7 +2287,7 @@ namespace ChemistryLab.Desktop
             CreateText(
                 "Settings Copy",
                 card.transform,
-                "Các thay đổi được lưu tự động cho lần chạy tiếp theo.",
+                "Changes are saved automatically for the next session.",
                 bodyFont,
                 15,
                 FontStyle.Normal,
@@ -2300,7 +2301,7 @@ namespace ChemistryLab.Desktop
             var languageButton = CreateButton(
                 "Language Button",
                 card.transform,
-                "NGÔN NGỮ · TIẾNG VIỆT",
+                "LANGUAGE · ENGLISH",
                 new Vector2(36f, 320f),
                 new Vector2(624f, 374f),
                 game.ToggleLanguage);
@@ -2309,7 +2310,7 @@ namespace ChemistryLab.Desktop
             var audioButton = CreateButton(
                 "Settings Audio Button",
                 card.transform,
-                "ÂM THANH · BẬT",
+                "AUDIO · ON",
                 new Vector2(36f, 250f),
                 new Vector2(624f, 304f),
                 game.ToggleAudio);
@@ -2318,7 +2319,7 @@ namespace ChemistryLab.Desktop
             var reducedMotionButton = CreateButton(
                 "Reduced Motion Button",
                 card.transform,
-                "GIẢM CHUYỂN ĐỘNG · TẮT",
+                "REDUCED MOTION · OFF",
                 new Vector2(36f, 180f),
                 new Vector2(624f, 234f),
                 game.ToggleReducedMotion);
@@ -2327,7 +2328,7 @@ namespace ChemistryLab.Desktop
             var fullscreenButton = CreateButton(
                 "Fullscreen Button",
                 card.transform,
-                "MÀN HÌNH · TOÀN MÀN HÌNH",
+                "DISPLAY · FULLSCREEN",
                 new Vector2(36f, 110f),
                 new Vector2(624f, 164f),
                 game.ToggleFullscreen);
@@ -2336,7 +2337,7 @@ namespace ChemistryLab.Desktop
             settingsBackButton = CreateButton(
                 "Settings Back Button",
                 card.transform,
-                "QUAY LẠI",
+                "BACK",
                 new Vector2(36f, 40f),
                 new Vector2(624f, 94f),
                 ReturnFromSettings);

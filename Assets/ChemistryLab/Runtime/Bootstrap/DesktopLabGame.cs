@@ -153,7 +153,7 @@ namespace ChemistryLab.Desktop
             StagedSample staged;
             if (!stagedSamples.TryGetValue(station, out staged))
             {
-                return "mẫu";
+                return "sample";
             }
 
             var chemical = RuntimeChemicalRegistry.GetChemical(staged.ChemicalId);
@@ -239,7 +239,7 @@ namespace ChemistryLab.Desktop
             hud.SetSafetySystem(labSafety);
             hud.ShowTransient(
                 LabLocalization.Text(
-                    "Quy trình: lấy hóa chất → đặt xuống khay cạnh bình bằng E → nhấn E tại bình để nạp.",
+                    "Workflow: take a chemical → stage it on the tray beside the vessel with E → press E at the vessel to load it.",
                     "Workflow: take a chemical → press E to stage it on the tray → press E at the vessel to load it."));
 
             if (HasCommandLineFlag("-profileLab"))
@@ -362,7 +362,7 @@ namespace ChemistryLab.Desktop
             if (next == null)
             {
                 hud.ShowTransient(
-                    LabLocalization.Text("Không tìm thấy dữ liệu hóa chất: ", "Chemical data not found: ")
+                    LabLocalization.Text("Chemical data not found: ", "Chemical data not found: ")
                     + chemicalId,
                     true);
                 audioSystem.PlayError();
@@ -385,7 +385,7 @@ namespace ChemistryLab.Desktop
                 hud.SetSafety(false, hazard.Message);
                 hud.ShowTransient(
                     LabLocalization.Text(
-                        "CẢNH BÁO HÓA CHẤT · " + hazard.Message,
+                        "CHEMICAL WARNING · " + hazard.Message,
                         "CHEMICAL WARNING · PPE and ventilation may be required."),
                     true);
                 audioSystem.PlayError();
@@ -393,7 +393,7 @@ namespace ChemistryLab.Desktop
             else
             {
                 hud.ShowTransient(
-                    LabLocalization.Text("Đã lấy ", "Picked up ")
+                    LabLocalization.Text("Picked up ", "Picked up ")
                     + next.Formula + " · " + next.Name);
                 audioSystem.PlaySamplePickup();
             }
@@ -433,7 +433,7 @@ namespace ChemistryLab.Desktop
             selectedBatchId = null;
             UpdateHeldSample();
             hud.SetSelectedChemical(null, selectedAmountGrams, null, SynthesizedBatchCount);
-            hud.ShowTransient(LabLocalization.Text("Đã cất mẫu đang cầm.", "Returned the held sample."));
+            hud.ShowTransient(LabLocalization.Text("Returned the held sample.", "Returned the held sample."));
             audioSystem.PlayUiClick();
         }
 
@@ -444,10 +444,10 @@ namespace ChemistryLab.Desktop
                 if (stagedSamples.ContainsKey(station))
                 {
                     hud.ShowTransient(
-                        LabLocalization.Text("Khay đã có ", "The tray already holds ")
+                        LabLocalization.Text("The tray already holds ", "The tray already holds ")
                         + GetStagedSampleLabel(station)
                         + LabLocalization.Text(
-                            ". Hãy cầm lại hoặc nạp mẫu đó trước.",
+                            ". Pick it up again or load that sample first.",
                             ". Pick it up again or load it first."),
                         true);
                     audioSystem.PlayError();
@@ -467,10 +467,10 @@ namespace ChemistryLab.Desktop
                 UpdateStagedSampleVisual(station);
                 hud.SetSelectedChemical(null, selectedAmountGrams, null, SynthesizedBatchCount);
                 hud.ShowTransient(
-                    LabLocalization.Text("Đã đặt ", "Placed ")
+                    LabLocalization.Text("Placed ", "Placed ")
                     + placedFormula
                     + LabLocalization.Text(
-                        " xuống khay. Bây giờ hãy nhắm vào bình và nhấn E.",
+                        " onto the tray. Now aim at the vessel and press E.",
                         " on the tray. Now aim at the vessel and press E."));
                 audioSystem.PlayUiClick();
                 return;
@@ -480,7 +480,7 @@ namespace ChemistryLab.Desktop
             if (!stagedSamples.TryGetValue(station, out staged))
             {
                 hud.ShowTransient(LabLocalization.Text(
-                    "Khay đặt mẫu đang trống.",
+                    "The preparation tray is empty.",
                     "The preparation tray is empty."), true);
                 audioSystem.PlayError();
                 return;
@@ -499,9 +499,9 @@ namespace ChemistryLab.Desktop
                 SynthesizedBatchCount);
             hud.ShowChemicalSection();
             hud.ShowTransient(
-                LabLocalization.Text("Đã cầm lại ", "Picked up ")
+                LabLocalization.Text("Picked up ", "Picked up ")
                 + (selectedChemical == null ? staged.ChemicalId : selectedChemical.Formula)
-                + LabLocalization.Text(" từ khay.", " from the tray."));
+                + LabLocalization.Text(" from the tray.", " from the tray."));
             audioSystem.PlaySamplePickup();
         }
 
@@ -526,11 +526,11 @@ namespace ChemistryLab.Desktop
             {
                 hud.ShowTransient(
                     LabLocalization.Text(
-                        "Không nạp trực tiếp từ tay. Hãy đặt ",
+                        "Do not load directly from your hand. Stage ",
                         "You cannot load directly from your hand. Place ")
                     + selectedChemical.Formula
                     + LabLocalization.Text(
-                        " xuống khay cạnh bình trước.",
+                        " on the tray beside the vessel first.",
                         " on the tray beside the vessel first."),
                     true);
                 audioSystem.PlayError();
@@ -541,7 +541,7 @@ namespace ChemistryLab.Desktop
             if (!stagedSamples.TryGetValue(station, out staged))
             {
                 hud.ShowTransient(LabLocalization.Text(
-                    "Hãy đặt một mẫu xuống khay cạnh bình trước khi nạp.",
+                    "Stage a sample on the tray beside the vessel before loading.",
                     "Place a sample on the tray beside the vessel before loading it."), true);
                 audioSystem.PlayError();
                 return;
@@ -551,7 +551,7 @@ namespace ChemistryLab.Desktop
             if (stagedChemical == null)
             {
                 hud.ShowTransient(LabLocalization.Text(
-                    "Dữ liệu mẫu trên khay không còn hợp lệ.",
+                    "The staged sample data is no longer valid.",
                     "The staged sample data is no longer valid."), true);
                 audioSystem.PlayError();
                 return;
@@ -561,13 +561,13 @@ namespace ChemistryLab.Desktop
             if (!vesselAdditions.TryGetValue(station, out additions))
             {
                 hud.ShowTransient(LabLocalization.Text(
-                    "Vị trí này không có cốc phản ứng.",
+                    "There is no reaction vessel at this station.",
                     "There is no reaction vessel at this station."), true);
                 audioSystem.PlayError();
                 return;
             }
 
-            if (!EnsureCanOperateVesselStation(station, "nạp hóa chất vào bình"))
+            if (!EnsureCanOperateVesselStation(station, "load a chemical into the vessel"))
             {
                 return;
             }
@@ -579,7 +579,7 @@ namespace ChemistryLab.Desktop
             if (!string.IsNullOrWhiteSpace(staged.BatchId) && sourceBatch == null)
             {
                 hud.ShowTransient(LabLocalization.Text(
-                    "Lô trên khay đã hết hoặc không còn tồn tại. Cầm lại mẫu rồi cất bằng Q.",
+                    "The staged batch is empty or no longer exists. Pick up the sample and put it away with Q.",
                     "The staged batch is depleted or missing. Retrieve it and return it with Q."), true);
                 audioSystem.PlayError();
                 return;
@@ -590,7 +590,7 @@ namespace ChemistryLab.Desktop
                 if (additionGrams <= .0001f)
                 {
                     hud.ShowTransient(LabLocalization.Text(
-                        "Lô sản phẩm này đã hết.",
+                        "This product batch is empty.",
                         "This product batch is depleted."), true);
                     audioSystem.PlayError();
                     return;
@@ -614,7 +614,7 @@ namespace ChemistryLab.Desktop
                 if (!synthesizedInventory.TryConsume(sourceBatch.BatchId, additionGrams, out consumed))
                 {
                     hud.ShowTransient(LabLocalization.Text(
-                        "Không thể lấy mẫu từ lô này; khay được giữ nguyên.",
+                        "Could not take a sample from this batch; the tray was left unchanged.",
                         "This batch could not be withdrawn; the tray is unchanged."), true);
                     return;
                 }
@@ -644,10 +644,10 @@ namespace ChemistryLab.Desktop
             else
             {
                 hud.ShowTransient(
-                    LabLocalization.Text("Đã nạp ", "Loaded ")
+                    LabLocalization.Text("Loaded ", "Loaded ")
                     + additionGrams.ToString("0.#")
                     + " g " + stagedChemical.Formula
-                    + LabLocalization.Text(" từ khay.", " from the tray."),
+                    + LabLocalization.Text(" from the tray.", " from the tray."),
                     nextOutcome.Status == ReactionStatus.Blocked);
             }
             if (endedTitration && !committedNow)
@@ -682,13 +682,13 @@ namespace ChemistryLab.Desktop
                 || !vesselEnvironments.TryGetValue(station, out environment))
             {
                 hud.ShowTransient(LabLocalization.Text(
-                    "Không tìm thấy bình phản ứng để thu sản phẩm.",
+                    "No reaction vessel is available for product collection.",
                     "No reaction vessel is available for product collection."), true);
                 audioSystem.PlayError();
                 return;
             }
 
-            if (!EnsureCanOperateVesselStation(station, "thu sản phẩm"))
+            if (!EnsureCanOperateVesselStation(station, "collect a product"))
             {
                 return;
             }
@@ -714,7 +714,7 @@ namespace ChemistryLab.Desktop
             if (!lifecycle.CanCollect)
             {
                 hud.ShowTransient(LabLocalization.Text(
-                    "Chưa có sản phẩm đủ điều kiện để thu hồi.",
+                    "There is no eligible product to collect.",
                     "No product is ready for collection."), true);
                 audioSystem.PlayError();
                 return;
@@ -728,7 +728,7 @@ namespace ChemistryLab.Desktop
             {
                 hud.ShowTransient(
                     LabLocalization.Text(
-                        "Sản phẩm khí chỉ được thu trong tủ hút khi quạt bật và hệ rửa khí đã nối. Ngắm công tắc và nhấn F hoặc E.",
+                        "Gas products can only be collected in the fume hood with the fan on and the gas trap connected. Aim at the switch and press F or E.",
                         "Gas collection requires the fume hood fan on and gas trap connected. Aim at each control and press F or E."),
                     true);
                 audioSystem.PlayHazardAlarm();
@@ -739,7 +739,7 @@ namespace ChemistryLab.Desktop
             if (batch == null)
             {
                 hud.ShowTransient(LabLocalization.Text(
-                    "Không thể tạo lô sản phẩm từ kết quả hiện tại.",
+                    "Could not create a product batch from the current result.",
                     "A product batch cannot be created from the current result."), true);
                 audioSystem.PlayError();
                 return;
@@ -760,12 +760,12 @@ namespace ChemistryLab.Desktop
             hud.ShowChemicalSection();
             ToggleInspector(true);
             hud.ShowTransient(
-                LabLocalization.Text("Đã lưu lô ", "Saved batch ") + batch.Formula + " · "
+                LabLocalization.Text("Saved batch ", "Saved batch ") + batch.Formula + " · "
                 + batch.AvailableGrams.ToString("0.000")
-                + LabLocalization.Text(" g · độ tinh khiết ", " g · purity ")
+                + LabLocalization.Text(" g · purity ", " g · purity ")
                 + (batch.PurityFraction * 100f).ToString("0.0") + "%. "
                 + LabLocalization.Text(
-                    "Phần còn lại được giữ trong bình; đến bồn rửa để dọn trước lần thử tiếp theo.",
+                    "The remainder stays in the vessel; use the sink to clear it before the next experiment.",
                     "Remaining mixture stays in the vessel; clean up at the sink before the next experiment."));
             RefreshGuidance();
             audioSystem.PlaySamplePickup();
@@ -783,7 +783,7 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
-            if (!EnsureCanOperateVesselStation(currentVesselStation, "điều chỉnh nhiệt độ"))
+            if (!EnsureCanOperateVesselStation(currentVesselStation, "adjust the temperature"))
             {
                 return;
             }
@@ -796,8 +796,8 @@ namespace ChemistryLab.Desktop
             {
                 hud.ShowTransient(
                     (deltaC >= 0f
-                        ? LabLocalization.Text("Đã gia nhiệt · ", "Heated · ")
-                        : LabLocalization.Text("Đã làm nguội · ", "Cooled · "))
+                        ? LabLocalization.Text("Heated · ", "Heated · ")
+                        : LabLocalization.Text("Cooled · ", "Cooled · "))
                     + environment.TemperatureC.ToString("0.#") + " °C.");
             }
             audioSystem.PlayUiClick();
@@ -821,7 +821,7 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
-            if (!EnsureCanOperateVesselStation(currentVesselStation, "pha loãng"))
+            if (!EnsureCanOperateVesselStation(currentVesselStation, "dilute"))
             {
                 return;
             }
@@ -833,7 +833,7 @@ namespace ChemistryLab.Desktop
             if (!committedNow)
             {
                 hud.ShowTransient(
-                    LabLocalization.Text("Đã thêm dung môi · thể tích ", "Added solvent · volume ")
+                    LabLocalization.Text("Added solvent · volume ", "Added solvent · volume ")
                     + (environment.VolumeLitres * 1000d).ToString("0") + " mL.");
             }
             audioSystem.PlayPour(GetVesselPosition(currentVesselStation));
@@ -871,7 +871,7 @@ namespace ChemistryLab.Desktop
             RefreshGuidance();
             hud.ShowVesselSection();
             hud.ShowTransient(LabLocalization.Text(
-                "Chuẩn độ HCl đã bắt đầu · nhấn/giữ T để nhỏ NaOH.",
+                "HCl titration started · tap/hold T to dispense NaOH.",
                 "HCl titration started · tap/hold T to dispense NaOH."));
         }
 
@@ -948,7 +948,7 @@ namespace ChemistryLab.Desktop
             if (synthesizedInventory == null || synthesizedInventory.Count == 0)
             {
                 hud.ShowTransient(LabLocalization.Text(
-                    "Kho sản phẩm điều chế đang trống.",
+                    "The synthesized product inventory is empty.",
                     "The synthesized-product inventory is empty."), true);
                 audioSystem.PlayError();
                 return;
@@ -984,7 +984,7 @@ namespace ChemistryLab.Desktop
             hud.ShowTransient(
                 LabLocalization.Text("Kho ", "Inventory ")
                 + (nextIndex + 1) + "/" + synthesizedInventory.Count + " · "
-                + batch.Formula + LabLocalization.Text(" · còn ", " · remaining ")
+                + batch.Formula + LabLocalization.Text(" · remaining ", " · remaining ")
                 + batch.AvailableGrams.ToString("0.000") + " g.");
             audioSystem.PlaySamplePickup();
         }
@@ -1022,11 +1022,11 @@ namespace ChemistryLab.Desktop
             hud.ShowVesselSection();
             ToggleInspector(true);
             hud.ShowTransient(LabLocalization.Text(
-                "Đã dọn hỗn hợp còn lại ở cả hai bình và đưa về 24 °C. Có thể lặp lại thí nghiệm.",
+                "Cleared the remaining mixtures from both vessels and returned them to 24 °C. You can repeat the experiment.",
                 "Remaining mixtures in both vessels were cleared and reset to 24 °C. Ready to repeat an experiment.")
-                + LabLocalization.Text(" Chênh lệch khối lượng ghi nhận: ", " Recorded mass difference: ")
+                + LabLocalization.Text(" Recorded mass difference: ", " Recorded mass difference: ")
                 + lastCleanupUnallocatedGrams.ToString("0.000")
-                + LabLocalization.Text(" g (chưa mô hình hóa dung môi/sản phẩm phụ).", " g (solvent/byproducts are not modelled)."));
+                + LabLocalization.Text(" g (solvent/byproducts are not modelled).", " g (solvent/byproducts are not modelled)."));
             RefreshGuidance();
             audioSystem.PlayWash(new Vector3(-5.75f, 1.1f, 3.9f));
         }
@@ -1130,7 +1130,7 @@ namespace ChemistryLab.Desktop
             var element = HighSchoolPeriodicTable.Get(atomicNumber);
             if (element == null)
             {
-                hud.ShowTransient("Không tìm thấy dữ liệu nguyên tố Z = " + atomicNumber + ".", true);
+                hud.ShowTransient("No element data found for Z = " + atomicNumber + ".", true);
                 audioSystem.PlayError();
                 return;
             }
@@ -1245,7 +1245,7 @@ namespace ChemistryLab.Desktop
             LabLocalization.Toggle();
             RefreshLocalizedPresentation();
             hud.ShowTransient(LabLocalization.Text(
-                "Đã chuyển sang Tiếng Việt.",
+                "Switched to English.",
                 "Language changed to English."));
             if (audioSystem != null)
             {
@@ -1354,8 +1354,8 @@ namespace ChemistryLab.Desktop
             var enabled = labSafety.ToggleFumeHoodFan();
             hud.SetSafetySystem(labSafety);
             hud.ShowTransient(enabled
-                ? LabLocalization.Text("Quạt tủ hút khí đã bật.", "Fume hood fan is on.")
-                : LabLocalization.Text("Quạt tủ hút khí đã tắt. Khí nguy hiểm sẽ không được hút.",
+                ? LabLocalization.Text("Fume hood fan is on.", "Fume hood fan is on.")
+                : LabLocalization.Text("Fume hood fan is off. Hazardous gas will not be captured.",
                     "Fume hood fan is off. Hazardous gas will not be captured."), !enabled);
             if (enabled) audioSystem.PlayUiClick();
             else audioSystem.PlayHazardAlarm();
@@ -1400,13 +1400,13 @@ namespace ChemistryLab.Desktop
             switch (station)
             {
                 case LabStation.FumeHood:
-                    return LabLocalization.Text("Tủ hút khí độc", "Fume hood");
+                    return LabLocalization.Text("Fume hood", "Fume hood");
                 case LabStation.Sink:
-                    return LabLocalization.Text("Bồn rửa", "Wash station");
+                    return LabLocalization.Text("Wash station", "Wash station");
                 case LabStation.Storage:
-                    return LabLocalization.Text("Kho hóa chất", "Chemical storage");
+                    return LabLocalization.Text("Chemical storage", "Chemical storage");
                 case LabStation.Analysis:
-                    return LabLocalization.Text("Bàn phân tích", "Analysis bench");
+                    return LabLocalization.Text("Analysis bench", "Analysis bench");
                 default:
                     return LabLocalization.Text("Bàn phản ứng", "Reaction bench");
             }
@@ -1415,7 +1415,7 @@ namespace ChemistryLab.Desktop
         private static string MissionTitle()
         {
             return LabLocalization.Text(
-                "Tạo kết tủa xanh Cu(OH)₂",
+                "Create blue Cu(OH)₂ precipitate",
                 "Create blue Cu(OH)₂ precipitate");
         }
 
@@ -1703,7 +1703,7 @@ namespace ChemistryLab.Desktop
             }
 
             CreateWorldLabel(
-                LabLocalization.Text("KHAY HÓA CHẤT KHỞI ĐỘNG · E", "STARTER CHEMICAL TRAY · E"),
+                LabLocalization.Text("STARTER CHEMICAL TRAY · E", "STARTER CHEMICAL TRAY · E"),
                 bench,
                 new Vector3(0f, 1.35f, 0.78f),
                 Quaternion.Euler(0f, 180f, 0f),
@@ -1799,7 +1799,7 @@ namespace ChemistryLab.Desktop
             fanSwitch.AddComponent<HoodVentilationInteractable>().Initialise(this, fanLight);
             proceduralReferencePropCount++;
             CreateWorldLabel(
-                LabLocalization.Text("TỦ HÚT · KHÍ / HƠI", "FUME HOOD · GAS / VAPOUR"),
+                LabLocalization.Text("FUME HOOD · GAS / VAPOUR", "FUME HOOD · GAS / VAPOUR"),
                 hood,
                 new Vector3(0f, 3.12f, -4.0f),
                 Quaternion.Euler(0f, 180f, 0f),
@@ -1864,8 +1864,8 @@ namespace ChemistryLab.Desktop
 
             CreateWorldLabel(
                 side < 0
-                    ? LabLocalization.Text("KHO A · DUNG DỊCH / MUỐI", "STORAGE A · SOLUTIONS / SALTS")
-                    : LabLocalization.Text("KHO B · KIM LOẠI / CHẤT OXI HÓA", "STORAGE B · METALS / OXIDIZERS"),
+                    ? LabLocalization.Text("STORAGE A · SOLUTIONS / SALTS", "STORAGE A · SOLUTIONS / SALTS")
+                    : LabLocalization.Text("STORAGE B · METALS / OXIDIZERS", "STORAGE B · METALS / OXIDIZERS"),
                 storage,
                 new Vector3(x - side * 0.62f, 3.26f, -0.8f),
                 Quaternion.Euler(0f, side < 0 ? -90f : 90f, 0f),
@@ -1879,8 +1879,8 @@ namespace ChemistryLab.Desktop
             table.SetParent(worldRoot, false);
             var elements = HighSchoolPeriodicTable.All;
             CreateWorldLabel(
-                LabLocalization.Text("BẢNG TUẦN HOÀN · ", "PERIODIC TABLE · ")
-                    + elements.Count + LabLocalization.Text(" NGUYÊN TỐ THPT", " HIGH SCHOOL ELEMENTS"),
+                LabLocalization.Text("PERIODIC TABLE · ", "PERIODIC TABLE · ")
+                    + elements.Count + LabLocalization.Text(" HIGH SCHOOL ELEMENTS", " HIGH SCHOOL ELEMENTS"),
                 table,
                 new Vector3(0f, 3.22f, 5.76f),
                 Quaternion.identity,
@@ -2253,7 +2253,7 @@ namespace ChemistryLab.Desktop
             respiratorStation.Initialise(this, ppeFocus);
             proceduralReferencePropCount++;
             CreateWorldLabel(
-                LabLocalization.Text("PPE / TẮM KHẨN CẤP", "PPE / EMERGENCY SHOWER"),
+                LabLocalization.Text("PPE / EMERGENCY SHOWER", "PPE / EMERGENCY SHOWER"),
                 safety,
                 new Vector3(-6.75f, 2.55f, 5.42f),
                 Quaternion.Euler(0f, -90f, 0f),
@@ -2916,7 +2916,7 @@ namespace ChemistryLab.Desktop
                 return true;
             }
             hud.ShowTransient(LabLocalization.Text(
-                "Bình đã phản ứng. Thu sản phẩm nếu có, rồi dọn ở bồn rửa trước thí nghiệm tiếp theo.",
+                "The vessel has reacted. Collect the product if available, then clear it at the sink before the next experiment.",
                 "This vessel has reacted. Collect the product if available, then clean up at the sink before another experiment."), true);
             audioSystem.PlayError();
             return false;
@@ -2941,9 +2941,9 @@ namespace ChemistryLab.Desktop
             else
             {
                 hud.ShowTransient(titration
-                    ? LabLocalization.Text("Đã đến điểm cuối chuẩn độ · nhấn C để dọn bình.",
+                    ? LabLocalization.Text("Titration endpoint reached · press C to clear the vessel.",
                         "Titration endpoint reached · press C to clear the vessel.")
-                    : LabLocalization.Text("Phản ứng đã xảy ra · ", "Reaction committed · ") + outcome.Equation);
+                    : LabLocalization.Text("Reaction committed · ", "Reaction committed · ") + outcome.Equation);
             }
             if (outcome.Reaction != null
                 && string.Equals(outcome.Reaction.Id, MissionReactionId, StringComparison.Ordinal))
@@ -2958,9 +2958,9 @@ namespace ChemistryLab.Desktop
             if (titrationSession != null && titrationStation == currentVesselStation)
             {
                 hud.SetMission(titrationSession.EndpointReached
-                    ? LabLocalization.Text("Đã chuẩn độ · xem kết quả, nhấn C để dọn bình.",
+                    ? LabLocalization.Text("Titration complete · review result, press C to clear the vessel.",
                         "Titration complete · review result, press C to clear the vessel.")
-                    : LabLocalization.Text("Đang chuẩn độ · tiếp tục nhỏ NaOH bằng phím T.",
+                    : LabLocalization.Text("Titrating · continue dispensing NaOH with T.",
                         "Titrating · continue dispensing NaOH with T."), false);
                 return;
             }
@@ -2969,13 +2969,13 @@ namespace ChemistryLab.Desktop
             if (lifecycle.RequiresCleanup)
             {
                 hud.SetMission(lifecycle.CanCollect
-                    ? LabLocalization.Text("Tiếp theo: thu sản phẩm tại bình (E / C).", "Next: collect the product at the vessel (E / C).")
-                    : LabLocalization.Text("Tiếp theo: dọn hỗn hợp còn lại ở bồn rửa.", "Next: clear the remaining mixture at the sink."), false);
+                    ? LabLocalization.Text("Next: collect the product at the vessel (E / C).", "Next: collect the product at the vessel (E / C).")
+                    : LabLocalization.Text("Next: clear the remaining mixture at the sink.", "Next: clear the remaining mixture at the sink."), false);
             }
             else
             {
                 hud.SetMission(missionComplete
-                    ? LabLocalization.Text("Đã hoàn thành Cu(OH)₂. Lặp lại hoặc thử phản ứng khác.", "Cu(OH)₂ objective complete. Repeat or try another reaction.")
+                    ? LabLocalization.Text("Cu(OH)₂ objective complete. Repeat or try another reaction.", "Cu(OH)₂ objective complete. Repeat or try another reaction.")
                     : MissionTitle(), missionComplete);
             }
         }
@@ -3344,8 +3344,8 @@ namespace ChemistryLab.Desktop
             if (hud != null)
             {
                 hud.ShowTransient(
-                    "Không thể " + operation
-                    + " từ xa. Hãy đứng cạnh bình/cốc đặt trên bàn hoặc trong tủ hút.",
+                    "Cannot " + operation
+                    + " remotely. Stand beside a vessel on the bench or in the fume hood.",
                     true);
             }
 
@@ -3538,7 +3538,7 @@ namespace ChemistryLab.Desktop
                 if (shader == null)
                 {
                     throw new InvalidOperationException(
-                        "Không tìm thấy shader vật liệu DesktopLabStandard trong Resources.");
+                        "Could not find the DesktopLabStandard material shader in Resources.");
                 }
 
                 material = new Material(shader);

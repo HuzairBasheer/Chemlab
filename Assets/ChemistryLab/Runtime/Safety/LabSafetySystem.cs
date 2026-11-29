@@ -25,6 +25,7 @@ namespace ChemistryLab.Desktop
             var text = chemical.Hazards.ToLowerInvariant();
             var severity = text.Contains("cực độc")
                 || text.Contains("nguy hại sinh sản")
+                || text.Contains("reproductive")
                 ? HazardSeverity.Critical
                 : text.Contains("độc")
                   || text.Contains("ăn mòn mạnh")
