@@ -340,6 +340,7 @@ namespace ChemistryLab.Desktop
         {
             get
             {
+                if (DesktopLabGame.StudentMode) return string.Empty;
                 var safety = Game == null ? null : Game.SafetySystem;
                 if (safety == null)
                 {
@@ -382,6 +383,7 @@ namespace ChemistryLab.Desktop
         {
             get
             {
+                if (DesktopLabGame.StudentMode) return string.Empty;
                 var safety = Game == null ? null : Game.SafetySystem;
                 return safety != null && safety.GasTrapConnected
                     ? LabLocalization.Text(
@@ -408,6 +410,7 @@ namespace ChemistryLab.Desktop
         {
             get
             {
+                if (DesktopLabGame.StudentMode) return string.Empty;
                 var safety = Game == null ? null : Game.SafetySystem;
                 return safety != null && safety.FumeHoodFanOn
                     ? LabLocalization.Text("F / E · Tắt quạt tủ hút", "F / E · Turn off hood fan")

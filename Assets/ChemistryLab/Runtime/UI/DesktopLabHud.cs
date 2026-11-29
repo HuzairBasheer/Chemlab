@@ -199,7 +199,7 @@ namespace ChemistryLab.Desktop
                     && resumeButton != null
                     && mainMenuStartButton != null
                     && settingsBackButton != null
-                    && playerSafetyText != null
+                    && (DesktopLabGame.StudentMode || playerSafetyText != null)
                     && missionBoard != null
                     && missionBoardText != null
                     && quickSelectionText != null
@@ -317,7 +317,7 @@ namespace ChemistryLab.Desktop
 
         public void SetSafety(bool safe, string message)
         {
-            if (safetyText == null)
+            if (DesktopLabGame.StudentMode || safetyText == null)
             {
                 return;
             }
@@ -331,7 +331,7 @@ namespace ChemistryLab.Desktop
 
         public void SetSafetySystem(LabSafetySystem state)
         {
-            if (state == null || playerSafetyText == null)
+            if (DesktopLabGame.StudentMode || state == null || playerSafetyText == null)
             {
                 return;
             }
@@ -1207,7 +1207,10 @@ namespace ChemistryLab.Desktop
                 new Vector2(18f, 8f),
                 new Vector2(-12f, -8f));
 
-            CreateSafetyPanel(canvasObject.transform);
+            if (!DesktopLabGame.StudentMode)
+            {
+                CreateSafetyPanel(canvasObject.transform);
+            }
             CreateMissionBoard(canvasObject.transform);
 
             var promptPanel = CreatePanel(

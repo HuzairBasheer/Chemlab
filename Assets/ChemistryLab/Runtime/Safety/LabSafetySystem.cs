@@ -259,6 +259,13 @@ namespace ChemistryLab.Desktop
         {
             if (!RespiratorOwned)
             {
+                if (DesktopLabGame.StudentMode)
+                {
+                    RespiratorOwned = true;
+                    RespiratorEquipped = true;
+                    return LabLocalization.Text("Đã mua và đeo mặt nạ lọc độc.", "Respirator equipped.");
+                }
+
                 if (Credits < RespiratorPrice)
                 {
                     return "Không đủ tín dụng để mua mặt nạ lọc độc.";
@@ -292,6 +299,17 @@ namespace ChemistryLab.Desktop
 
         public SafetyIncident Apply(ReactionOutcome outcome, LabStation station)
         {
+            if (DesktopLabGame.StudentMode)
+            {
+                return new SafetyIncident
+                {
+                    Severity = HazardSeverity.None,
+                    Title = "Student mode",
+                    Message = "Safety consequences are disabled.",
+                    Controlled = true
+                };
+            }
+
             if (outcome == null || outcome.Hazard == null || !outcome.Hazard.IsHazardous)
             {
                 LastIncident = new SafetyIncident
@@ -375,6 +393,8 @@ namespace ChemistryLab.Desktop
                 throw new InvalidOperationException("Toxic chemical warning validation failed.");
             }
 
+            var studentMode = DesktopLabGame.StudentMode;
+            DesktopLabGame.StudentMode = false;
             var unsafeSystem = new LabSafetySystem();
             var protectedSystem = new LabSafetySystem();
             var fanOffSystem = new LabSafetySystem();
@@ -399,6 +419,7 @@ namespace ChemistryLab.Desktop
             {
                 throw new InvalidOperationException("Lab safety consequence validation failed.");
             }
+            DesktopLabGame.StudentMode = studentMode;
         }
 
         private static string BuildIncidentMessage(

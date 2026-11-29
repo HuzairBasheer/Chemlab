@@ -15,6 +15,7 @@ namespace ChemistryLab.Desktop
             "silver-nitrate", "zinc"
         };
         private const float BaselineTemperatureC = 24f;
+        public static bool StudentMode = true;
         private const string MissionReactionId = "copper-hydroxide";
         private const string FullscreenPreferenceKey = "chemistryLab.desktop.fullscreen";
         private const int PreferredWindowWidth = 1600;
@@ -1316,7 +1317,7 @@ namespace ChemistryLab.Desktop
 
         public void ToggleRespirator()
         {
-            if (labSafety == null)
+            if (StudentMode || labSafety == null)
             {
                 return;
             }
@@ -1336,7 +1337,7 @@ namespace ChemistryLab.Desktop
 
         public void ToggleGasTrap()
         {
-            if (labSafety == null)
+            if (StudentMode || labSafety == null)
             {
                 return;
             }
@@ -1349,7 +1350,7 @@ namespace ChemistryLab.Desktop
 
         public void ToggleFumeHoodFan()
         {
-            if (labSafety == null) return;
+            if (StudentMode || labSafety == null) return;
             var enabled = labSafety.ToggleFumeHoodFan();
             hud.SetSafetySystem(labSafety);
             hud.ShowTransient(enabled
@@ -1702,7 +1703,7 @@ namespace ChemistryLab.Desktop
             }
 
             CreateWorldLabel(
-                "KHAY HÓA CHẤT KHỞI ĐỘNG · E",
+                LabLocalization.Text("KHAY HÓA CHẤT KHỞI ĐỘNG · E", "STARTER CHEMICAL TRAY · E"),
                 bench,
                 new Vector3(0f, 1.35f, 0.78f),
                 Quaternion.Euler(0f, 180f, 0f),
@@ -1798,7 +1799,7 @@ namespace ChemistryLab.Desktop
             fanSwitch.AddComponent<HoodVentilationInteractable>().Initialise(this, fanLight);
             proceduralReferencePropCount++;
             CreateWorldLabel(
-                "FUME HOOD · KHÍ / HƠI",
+                LabLocalization.Text("TỦ HÚT · KHÍ / HƠI", "FUME HOOD · GAS / VAPOUR"),
                 hood,
                 new Vector3(0f, 3.12f, -4.0f),
                 Quaternion.Euler(0f, 180f, 0f),
@@ -1862,7 +1863,9 @@ namespace ChemistryLab.Desktop
             }
 
             CreateWorldLabel(
-                side < 0 ? "KHO A · DUNG DỊCH / MUỐI" : "KHO B · KIM LOẠI / CHẤT OXI HÓA",
+                side < 0
+                    ? LabLocalization.Text("KHO A · DUNG DỊCH / MUỐI", "STORAGE A · SOLUTIONS / SALTS")
+                    : LabLocalization.Text("KHO B · KIM LOẠI / CHẤT OXI HÓA", "STORAGE B · METALS / OXIDIZERS"),
                 storage,
                 new Vector3(x - side * 0.62f, 3.26f, -0.8f),
                 Quaternion.Euler(0f, side < 0 ? -90f : 90f, 0f),
@@ -1876,7 +1879,8 @@ namespace ChemistryLab.Desktop
             table.SetParent(worldRoot, false);
             var elements = HighSchoolPeriodicTable.All;
             CreateWorldLabel(
-                "BẢNG TUẦN HOÀN · " + elements.Count + " NGUYÊN TỐ THPT",
+                LabLocalization.Text("BẢNG TUẦN HOÀN · ", "PERIODIC TABLE · ")
+                    + elements.Count + LabLocalization.Text(" NGUYÊN TỐ THPT", " HIGH SCHOOL ELEMENTS"),
                 table,
                 new Vector3(0f, 3.22f, 5.76f),
                 Quaternion.identity,
@@ -2249,7 +2253,7 @@ namespace ChemistryLab.Desktop
             respiratorStation.Initialise(this, ppeFocus);
             proceduralReferencePropCount++;
             CreateWorldLabel(
-                "PPE / TẮM KHẨN CẤP",
+                LabLocalization.Text("PPE / TẮM KHẨN CẤP", "PPE / EMERGENCY SHOWER"),
                 safety,
                 new Vector3(-6.75f, 2.55f, 5.42f),
                 Quaternion.Euler(0f, -90f, 0f),
@@ -3874,6 +3878,8 @@ namespace ChemistryLab.Desktop
                 && respiratorStation.GetComponent<Collider>() != null
                 && gasTrapStation != null
                 && gasTrapStation.GetComponent<Collider>() != null;
+            var studentModeBeforeSafetyTest = StudentMode;
+            StudentMode = false;
             var creditsBeforePpeInteraction = labSafety == null ? 0 : labSafety.Credits;
             if (respiratorStation != null)
             {
@@ -3901,6 +3907,7 @@ namespace ChemistryLab.Desktop
             var physicalGasTrapInteractionVerified = labSafety != null
                 && gasTrapChangedState
                 && labSafety.GasTrapConnected == gasTrapWasConnected;
+            StudentMode = studentModeBeforeSafetyTest;
 
             var workbenchAdditionsBeforeHandTest = GetVesselAdditionCount(LabStation.Workbench);
             SelectChemical("copper-sulfate");

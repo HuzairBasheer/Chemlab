@@ -18,7 +18,7 @@ namespace ChemistryLab.Desktop
             {
                 return PlayerPrefs.GetInt(
                     LanguagePreferenceKey,
-                    (int)LabLanguage.Vietnamese) == (int)LabLanguage.English
+                    (int)LabLanguage.English) == (int)LabLanguage.English
                     ? LabLanguage.English
                     : LabLanguage.Vietnamese;
             }
