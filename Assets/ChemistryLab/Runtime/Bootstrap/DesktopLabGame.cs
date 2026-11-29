@@ -54,6 +54,8 @@ namespace ChemistryLab.Desktop
         private LabStation currentZone = LabStation.Workbench;
         private LabStation currentVesselStation = LabStation.Workbench;
         private ReactionOutcome currentOutcome;
+        private TitrationSession titrationSession;
+        private LabStation titrationStation;
         private LabSafetySystem labSafety;
         private int starterChemicalCount;
         private int proceduralReferencePropCount;
@@ -803,6 +805,84 @@ namespace ChemistryLab.Desktop
             audioSystem.PlayPour(GetVesselPosition(currentVesselStation));
         }
 
+        public void StartTitration(LabStation station)
+        {
+            if (!EnsureCanOperateVesselStation(station, "start titration"))
+            {
+                return;
+            }
+
+            List<VesselAddition> additions;
+            ReactionEnvironment environment;
+            var analyte = RuntimeChemicalRegistry.GetChemical("hydrochloric-acid");
+            if (analyte == null || !vesselAdditions.TryGetValue(station, out additions)
+                || !vesselEnvironments.TryGetValue(station, out environment))
+            {
+                return;
+            }
+
+            var analyteMolarity = UnityEngine.Random.Range(50, 151) / 1000d;
+            additions.Clear();
+            GetVesselLifecycle(station).Reset();
+            environment.Reset(BaselineTemperatureC, .025d);
+            additions.Add(new VesselAddition(
+                "hydrochloric-acid", analyteMolarity * .025d * analyte.MolarMass));
+            titrationSession = new TitrationSession(analyteMolarity);
+            titrationStation = currentVesselStation = station;
+            RefreshVesselVisual(station);
+            RefreshOutcome(station);
+            hud.ShowVesselSection();
+            hud.ShowTransient(LabLocalization.Text(
+                "Chuẩn độ HCl đã bắt đầu · nhấn/giữ T để nhỏ NaOH.",
+                "HCl titration started · tap/hold T to dispense NaOH."));
+        }
+
+        public bool IsTitrationActive(LabStation station)
+        {
+            return titrationSession != null && titrationStation == station;
+        }
+
+        public void DispenseTitrant(double ml)
+        {
+            if (titrationSession == null || !EnsureCanOperateVesselStation(titrationStation, "dispense titrant"))
+            {
+                return;
+            }
+
+            List<VesselAddition> additions;
+            ReactionEnvironment environment;
+            var titrant = RuntimeChemicalRegistry.GetChemical("sodium-hydroxide");
+            if (titrant == null || !vesselAdditions.TryGetValue(titrationStation, out additions)
+                || !vesselEnvironments.TryGetValue(titrationStation, out environment))
+            {
+                return;
+            }
+
+            var session = titrationSession;
+            var dispensedMl = session.Dispense(ml);
+            if (dispensedMl <= 0d)
+            {
+                return;
+            }
+
+            additions.Add(new VesselAddition(
+                "sodium-hydroxide", session.TitrantGramsFor(dispensedMl, titrant.MolarMass)));
+            environment.Dilute(dispensedMl / 1000d);
+            RefreshVesselVisual(titrationStation);
+            RefreshOutcome(titrationStation, true);
+            session.Observe(currentOutcome.EstimatedPH);
+            if (session.EndpointReached)
+            {
+                titrationSession = null;
+                RefreshOutcome(titrationStation);
+                hud.ShowTransient(LabLocalization.Text(
+                    "Punto finale · ", "Endpoint · ")
+                    + session.EndpointReadingMl.ToString("0.00") + " mL · "
+                    + session.ResultMolarity.ToString("0.000") + " M · "
+                    + session.PercentError.ToString("0.0") + "% error");
+            }
+        }
+
         public void CycleSynthesizedBatch()
         {
             if (synthesizedInventory == null || synthesizedInventory.Count == 0)
@@ -851,6 +931,7 @@ namespace ChemistryLab.Desktop
 
         public void WashVessels()
         {
+            titrationSession = null;
             lastCleanupUnallocatedGrams = 0d;
             foreach (var pair in vesselAdditions)
             {
@@ -2721,7 +2802,7 @@ namespace ChemistryLab.Desktop
             }
         }
 
-        private bool RefreshOutcome(LabStation station)
+        private bool RefreshOutcome(LabStation station, bool quietUpdate = false)
         {
             List<VesselAddition> additions;
             ReactionEnvironment environment;
@@ -2731,8 +2812,10 @@ namespace ChemistryLab.Desktop
                 return false;
             }
 
-            bool committedNow;
-            currentOutcome = GetVesselLifecycle(station).Advance(additions, station, environment, out committedNow);
+            bool committedNow = false;
+            currentOutcome = quietUpdate
+                ? ReactionSimulator.Evaluate(additions, station, environment)
+                : GetVesselLifecycle(station).Advance(additions, station, environment, out committedNow);
             currentVesselStation = station;
             hud.SetVessel(additions, currentOutcome, station);
             hud.SetTemperature(currentOutcome.TemperatureC);

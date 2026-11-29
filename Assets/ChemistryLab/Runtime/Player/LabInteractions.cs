@@ -466,6 +466,8 @@ namespace ChemistryLab.Desktop
         private bool moving;
         private bool running;
         private bool sprintRequested;
+        private float titrantKeyHeldSeconds;
+        private bool titrantHoldDispensing;
         private float zoomFieldOfView = NormalFieldOfView;
 
         public bool IsPaused
@@ -575,6 +577,23 @@ namespace ChemistryLab.Desktop
             {
                 game.CollectProduct(game.CurrentVesselStation);
             }
+        }
+
+        private VesselInteractable GetAimedVessel()
+        {
+            if (viewCamera == null)
+            {
+                return null;
+            }
+
+            RaycastHit hit;
+            if (!Physics.Raycast(viewCamera.transform.position, viewCamera.transform.forward,
+                out hit, InteractionDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                return null;
+            }
+
+            return hit.collider.GetComponentInParent<VesselInteractable>();
         }
 
         public void DispatchInventory()
@@ -781,6 +800,36 @@ namespace ChemistryLab.Desktop
 
             if (Input.GetKeyDown(KeyCode.V)) DispatchInspect();
             if (Input.GetKeyDown(KeyCode.R)) DispatchHeatAction();
+            if (Input.GetKeyDown(KeyCode.N))
+            {
+                var vessel = GetAimedVessel();
+                if (vessel != null) game.StartTitration(vessel.Station);
+            }
+            var aimedVessel = GetAimedVessel();
+            if (Input.GetKeyDown(KeyCode.T))
+            {
+                titrantKeyHeldSeconds = 0f;
+                titrantHoldDispensing = false;
+            }
+            if (Input.GetKey(KeyCode.T) && aimedVessel != null
+                && game.IsTitrationActive(aimedVessel.Station))
+            {
+                titrantKeyHeldSeconds += Time.deltaTime;
+                if (!titrantHoldDispensing && titrantKeyHeldSeconds >= .2f)
+                {
+                    game.DispenseTitrant(.5d * titrantKeyHeldSeconds);
+                    titrantHoldDispensing = true;
+                }
+                else if (titrantHoldDispensing)
+                {
+                    game.DispenseTitrant(.5d * Time.deltaTime);
+                }
+            }
+            if (Input.GetKeyUp(KeyCode.T) && !titrantHoldDispensing
+                && aimedVessel != null && game.IsTitrationActive(aimedVessel.Station))
+            {
+                game.DispenseTitrant(.1d);
+            }
             if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Q))
                 game.Hud.ToggleMissionBoard();
             if (Input.GetKeyDown(KeyCode.Backspace)) DispatchPutAway();

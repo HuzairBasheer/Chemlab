@@ -16,6 +16,15 @@ namespace ChemistryLab.Desktop
         public bool EndpointReached { get; private set; }
         public double EndpointReadingMl { get; private set; }
 
+        public TitrationSession(double analyteMolarity)
+        {
+            TrueAnalyteMolarity = analyteMolarity;
+        }
+
+        public TitrationSession()
+        {
+        }
+
         public double TrueAnalyteMolarity
         {
             get { return trueAnalyteMolarity; }
