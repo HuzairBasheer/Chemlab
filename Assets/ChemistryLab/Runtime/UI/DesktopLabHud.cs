@@ -21,6 +21,9 @@ namespace ChemistryLab.Desktop
         private Text missionBoardText;
         private Text quickSelectionText;
         private Text promptText;
+        private Text secondaryControlsText;
+        private Text buretteText;
+        private Text titrationResultText;
         private Text selectedFormulaText;
         private Text selectedNameText;
         private Text selectedDetailsText;
@@ -48,6 +51,8 @@ namespace ChemistryLab.Desktop
         private GameObject mainMenuOverlay;
         private GameObject settingsOverlay;
         private GameObject reactionOverlay;
+        private GameObject burettePanel;
+        private GameObject titrationResultPanel;
         private GameObject debugPanel;
         private GameObject missionBoard;
         private static Sprite roundedSprite;
@@ -62,6 +67,7 @@ namespace ChemistryLab.Desktop
         private Coroutine inspectorAnimation;
         private Coroutine transientAnimation;
         private bool inspectorVisible;
+        private bool vesselAimed;
         private bool settingsReturnToMainMenu;
         private GameObject touchControlsRoot;
         private bool touchControlsEnabled;
@@ -426,7 +432,7 @@ namespace ChemistryLab.Desktop
                 + "\n\n" + LabLocalization.Text("Tab / Q  Đóng bảng", "Tab / Q  Close board");
         }
 
-        public void SetInteractionPrompt(string prompt)
+        public void SetInteractionPrompt(string prompt, bool aimingAtVessel = false)
         {
             if (promptText == null)
             {
@@ -434,6 +440,39 @@ namespace ChemistryLab.Desktop
             }
             promptText.text = prompt;
             promptText.transform.parent.gameObject.SetActive(!string.IsNullOrWhiteSpace(prompt));
+            if (vesselAimed != aimingAtVessel)
+            {
+                vesselAimed = aimingAtVessel;
+                UpdateSecondaryControls();
+            }
+        }
+
+        public void SetTitrationDisplay(TitrationSession session, double pH)
+        {
+            if (burettePanel == null || titrationResultPanel == null)
+            {
+                return;
+            }
+
+            var active = session != null && !session.EndpointReached;
+            var complete = session != null && session.EndpointReached;
+            burettePanel.SetActive(active);
+            titrationResultPanel.SetActive(complete);
+            if (active)
+            {
+                buretteText.text = LabLocalization.Text("ỐNG BURET · ", "BURETTE · ")
+                    + session.ReadingMl.ToString("0.00") + " mL\npH " + pH.ToString("0.00")
+                    + LabLocalization.Text(" · Chỉ thị: ", " · Indicator: ")
+                    + LabLocalization.Text(pH >= 8.2d ? "hồng" : "không màu", pH >= 8.2d ? "pink" : "colourless");
+            }
+            if (complete)
+            {
+                titrationResultText.text = LabLocalization.Text("HCl chưa biết: ", "Unknown HCl: ")
+                    + session.ResultMolarity.ToString("0.000") + " M · "
+                    + LabLocalization.Text("sai số ", "error ") + session.PercentError.ToString("0.0") + "%\n"
+                    + LabLocalization.Text("Nồng độ thật: ", "True molarity: ")
+                    + session.TrueAnalyteMolarity.ToString("0.000") + " M";
+            }
         }
 
         public bool ReactionPresentationVisible
@@ -870,9 +909,7 @@ namespace ChemistryLab.Desktop
                 "Movement Controls",
                 "WASD DI CHUYỂN   1–9 CHỌN MẪU   E LẤY/ĐẶT   F NẠP/KHÍ   R GIA NHIỆT   TAB/Q NHIỆM VỤ   Z/CUỘN ZOOM",
                 "WASD MOVE   1–9 SAMPLE   E TAKE/STAGE   F LOAD/TRAP   R HEAT   TAB/Q MISSIONS   Z/SCROLL ZOOM");
-            SetNamedText("Secondary Controls",
-                "V PHÂN TÍCH   BACKSPACE CẤT MẪU   PG↑/↓ NHIỆT   C THU   ESC DỪNG",
-                "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE");
+            UpdateSecondaryControls();
             if (quickSelectionText != null && (quickSelectionText.text.Contains("CHỌN MẪU")
                 || quickSelectionText.text.Contains("SELECT SAMPLE")))
                 quickSelectionText.text = LabLocalization.Text("1–9  CHỌN MẪU", "1–9  SELECT SAMPLE");
@@ -1199,6 +1236,7 @@ namespace ChemistryLab.Desktop
             CreateCrosshair(canvasObject.transform);
             CreateFooter(canvasObject.transform);
             CreateTouchControls(canvasObject.transform);
+            CreateTitrationPanels(canvasObject.transform);
             CreateInspector(canvasObject.transform);
             CreateReactionPresentation(canvasObject.transform);
             CreateMainMenuOverlay(canvasObject.transform);
@@ -1356,12 +1394,54 @@ namespace ChemistryLab.Desktop
                 Vector2.zero,
                 Vector2.zero);
 
-            CreateText("Secondary Controls", footer.transform,
+            secondaryControlsText = CreateText("Secondary Controls", footer.transform,
                 LabLocalization.Text("V PHÂN TÍCH   BACKSPACE CẤT MẪU   PG↑/↓ NHIỆT   C THU   ESC DỪNG",
                     "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE"),
                 bodyFont, 14, FontStyle.Normal, LabTheme.UiText, TextAnchor.MiddleRight,
                 new Vector2(0.58f, 0f), new Vector2(1f, 0.46f),
                 Vector2.zero, new Vector2(-20f, 0f));
+        }
+
+        private void CreateTitrationPanels(Transform parent)
+        {
+            burettePanel = CreatePanel("Burette Readout Panel", parent,
+                new Vector2(.5f, 0f), new Vector2(.5f, 0f), new Vector2(.5f, 0f),
+                new Vector2(-210f, 168f), new Vector2(210f, 248f),
+                LabTheme.WithAlpha(LabTheme.UiCard, .94f));
+            AddOutline(burettePanel, LabTheme.WithAlpha(LabTheme.UiBorderGlow, .42f), new Vector2(1f, -1f));
+            buretteText = CreateText("Burette Readout", burettePanel.transform,
+                LabLocalization.Text("ỐNG BURET", "BURETTE"), bodyFont, 15, FontStyle.Bold,
+                LabTheme.UiText, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one,
+                new Vector2(12f, 6f), new Vector2(-12f, -6f));
+
+            titrationResultPanel = CreatePanel("Titration Result Card", parent,
+                new Vector2(.5f, 0f), new Vector2(.5f, 0f), new Vector2(.5f, 0f),
+                new Vector2(-210f, 168f), new Vector2(210f, 248f),
+                LabTheme.WithAlpha(LabTheme.UiCard, .97f));
+            AddOutline(titrationResultPanel, LabTheme.WithAlpha(LabTheme.UiEquation, .52f), new Vector2(1f, -1f));
+            titrationResultText = CreateText("Titration Result", titrationResultPanel.transform,
+                LabLocalization.Text("KẾT QUẢ CHUẨN ĐỘ", "TITRATION RESULT"), bodyFont, 15,
+                FontStyle.Bold, LabTheme.UiEquation, TextAnchor.MiddleCenter,
+                Vector2.zero, Vector2.one, new Vector2(12f, 6f), new Vector2(-12f, -6f));
+            burettePanel.SetActive(false);
+            titrationResultPanel.SetActive(false);
+        }
+
+        private void UpdateSecondaryControls()
+        {
+            if (secondaryControlsText == null)
+            {
+                return;
+            }
+
+            secondaryControlsText.text = vesselAimed
+                ? LabLocalization.Text(
+                    "V DỮ LIỆU · BS CẤT · PG NHIỆT · C THU · N CHUẨN ĐỘ · T NHỎ/GIỮ · ESC",
+                    "V DATA · BS STOW · PG HEAT · C COLLECT · N TITRATE · T TAP/HOLD · ESC")
+                : LabLocalization.Text(
+                    "V PHÂN TÍCH   BACKSPACE CẤT MẪU   PG↑/↓ NHIỆT   C THU   ESC DỪNG",
+                    "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE");
+            secondaryControlsText.fontSize = vesselAimed ? 12 : 14;
         }
 
         private void CreateMissionBoard(Transform parent)

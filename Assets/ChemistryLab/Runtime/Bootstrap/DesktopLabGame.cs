@@ -613,6 +613,7 @@ namespace ChemistryLab.Desktop
                 }
                 candidate[candidate.Count - 1] = new VesselAddition(stagedChemical.Id, consumed);
             }
+            ClearTitrationSession();
             additions.Add(candidate[candidate.Count - 1]);
             stagedSamples.Remove(station);
             UpdateStagedSampleVisual(station);
@@ -674,6 +675,8 @@ namespace ChemistryLab.Desktop
             {
                 return;
             }
+
+            ClearTitrationSession();
 
             var lifecycle = GetVesselLifecycle(station);
             var outcome = lifecycle.CommittedOutcome;
@@ -812,6 +815,8 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
+            ClearTitrationSession();
+
             List<VesselAddition> additions;
             ReactionEnvironment environment;
             var analyte = RuntimeChemicalRegistry.GetChemical("hydrochloric-acid");
@@ -839,12 +844,14 @@ namespace ChemistryLab.Desktop
 
         public bool IsTitrationActive(LabStation station)
         {
-            return titrationSession != null && titrationStation == station;
+            return titrationSession != null && !titrationSession.EndpointReached
+                && titrationStation == station;
         }
 
         public void DispenseTitrant(double ml)
         {
-            if (titrationSession == null || !EnsureCanOperateVesselStation(titrationStation, "dispense titrant"))
+            if (!IsTitrationActive(titrationStation)
+                || !EnsureCanOperateVesselStation(titrationStation, "dispense titrant"))
             {
                 return;
             }
@@ -865,15 +872,30 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
-            additions.Add(new VesselAddition(
-                "sodium-hydroxide", session.TitrantGramsFor(dispensedMl, titrant.MolarMass)));
+            var titrantGrams = session.TitrantGramsFor(dispensedMl, titrant.MolarMass);
+            var mergedTitrant = false;
+            for (var index = 0; index < additions.Count; index++)
+            {
+                if (!string.Equals(additions[index].ChemicalId, "sodium-hydroxide", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                additions[index] = new VesselAddition(
+                    "sodium-hydroxide", additions[index].Grams + titrantGrams);
+                mergedTitrant = true;
+                break;
+            }
+            if (!mergedTitrant)
+            {
+                additions.Add(new VesselAddition("sodium-hydroxide", titrantGrams));
+            }
             environment.Dilute(dispensedMl / 1000d);
             RefreshVesselVisual(titrationStation);
             RefreshOutcome(titrationStation, true);
             session.Observe(currentOutcome.EstimatedPH);
             if (session.EndpointReached)
             {
-                titrationSession = null;
                 RefreshOutcome(titrationStation);
                 hud.ShowTransient(LabLocalization.Text(
                     "Punto finale · ", "Endpoint · ")
@@ -931,7 +953,7 @@ namespace ChemistryLab.Desktop
 
         public void WashVessels()
         {
-            titrationSession = null;
+            ClearTitrationSession();
             lastCleanupUnallocatedGrams = 0d;
             foreach (var pair in vesselAdditions)
             {
@@ -969,6 +991,22 @@ namespace ChemistryLab.Desktop
                 + LabLocalization.Text(" g (chưa mô hình hóa dung môi/sản phẩm phụ).", " g (solvent/byproducts are not modelled)."));
             RefreshGuidance();
             audioSystem.PlayWash(new Vector3(-5.75f, 1.1f, 3.9f));
+        }
+
+        private void ClearTitrationSession()
+        {
+            if (titrationSession == null)
+            {
+                return;
+            }
+
+            var previousStation = titrationStation;
+            titrationSession = null;
+            if (hud != null)
+            {
+                hud.SetTitrationDisplay(null, 7d);
+            }
+            RefreshVesselVisual(previousStation);
         }
 
         public void InspectElement(int atomicNumber)
@@ -2821,6 +2859,10 @@ namespace ChemistryLab.Desktop
             hud.SetTemperature(currentOutcome.TemperatureC);
             hud.SetSafety(!currentOutcome.SafetyViolation, currentOutcome.Safety);
             hud.SetSafetySystem(labSafety);
+            if (titrationSession != null && titrationStation == station)
+            {
+                hud.SetTitrationDisplay(titrationSession, currentOutcome.EstimatedPH);
+            }
             if (committedNow)
             {
                 ApplyCommittedReaction(station, currentOutcome);
@@ -2891,6 +2933,12 @@ namespace ChemistryLab.Desktop
             if (reacted)
             {
                 colour = outcome.DisplayColour;
+            }
+            if (titrationSession != null && titrationStation == station
+                && outcome != null && outcome.EstimatedPH >= 8.2d)
+            {
+                var indicatorStrength = Mathf.Clamp01(((float)outcome.EstimatedPH - 8.2f) / 1.3f);
+                colour = Color.Lerp(colour, new Color(1f, .73f, .80f, colour.a), indicatorStrength);
             }
             colour.a = precipitated ? 0.88f : Mathf.Lerp(0.46f, 0.73f, concentration);
             visual.TargetColour = colour;

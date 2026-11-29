@@ -996,7 +996,8 @@ namespace ChemistryLab.Desktop
             }
 
             game.Hud.SetInteractionPrompt(
-                focusedInteractable == null ? string.Empty : focusedInteractable.Prompt);
+                focusedInteractable == null ? string.Empty : focusedInteractable.Prompt,
+                focusedInteractable is VesselInteractable);
 
             if (focusedInteractable != null && Input.GetKeyDown(KeyCode.E))
             {
