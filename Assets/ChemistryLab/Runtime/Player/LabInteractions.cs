@@ -131,6 +131,13 @@ namespace ChemistryLab.Desktop
 
                 if (Game.SelectedChemical != null)
                 {
+                    if (DesktopLabGame.StudentMode)
+                    {
+                        return LabLocalization.Text("F · Load ", "F · Load ")
+                            + Game.SelectedChemical.Formula
+                            + LabLocalization.Text(" into vessel", " into vessel");
+                    }
+
                     if (Game.HasStagedSample(Station))
                     {
                         return LabLocalization.Text(
@@ -564,6 +571,17 @@ namespace ChemistryLab.Desktop
             }
         }
 
+        public void DispatchTemperatureStep(float direction)
+        {
+            DispatchTemperature(TemperatureStep(direction));
+        }
+
+        private static float TemperatureStep(float direction)
+        {
+            var shiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            return direction * (DesktopLabGame.StudentMode && !shiftHeld ? 5f : 25f);
+        }
+
         public void DispatchDilute()
         {
             if (!CanUseGameplayActions) return;
@@ -649,7 +667,7 @@ namespace ChemistryLab.Desktop
             var vessel = target as VesselInteractable;
             if (vessel != null)
             {
-                game.AdjustVesselTemperature(vessel.Station, 25f);
+                game.AdjustVesselTemperature(vessel.Station, TemperatureStep(1f));
                 if (game != null && game.AudioSystem != null)
                 {
                     game.AudioSystem.PlayUiClick();
@@ -883,12 +901,12 @@ namespace ChemistryLab.Desktop
 
             if (Input.GetKeyDown(KeyCode.PageUp))
             {
-                DispatchTemperature(25f);
+                DispatchTemperatureStep(1f);
             }
 
             if (Input.GetKeyDown(KeyCode.PageDown))
             {
-                DispatchTemperature(-25f);
+                DispatchTemperatureStep(-1f);
             }
 
             if (Input.GetKeyDown(KeyCode.F8))

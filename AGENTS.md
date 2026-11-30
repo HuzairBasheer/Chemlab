@@ -31,6 +31,7 @@ instructions override generic skill advice.
 - Physical interaction is staged. A held chemical must be placed on the
   preparation tray before loading a vessel. No remote loading or reaction in
   the player's hand.
+- StudentMode allows direct loading (user decision).
 - Unsafe reactions may occur, but the safety system must apply understandable
   health, credit, equipment, ventilation, or evacuation consequences.
 - Curated chemistry remains authoritative. Dynamic generation may extend it,

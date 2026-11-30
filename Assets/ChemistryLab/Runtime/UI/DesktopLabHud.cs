@@ -1795,7 +1795,7 @@ namespace ChemistryLab.Desktop
                 "HEAT +",
                 new Vector2(144f, 2f),
                 new Vector2(218f, 50f),
-                () => { if (game != null && game.Player != null) game.Player.DispatchTemperature(25f); });
+                () => { if (game != null && game.Player != null) game.Player.DispatchTemperatureStep(1f); });
 
             touchCoolButton = CreateButton(
                 "Touch Cool Button",
@@ -1803,7 +1803,7 @@ namespace ChemistryLab.Desktop
                 "COOL -",
                 new Vector2(222f, 2f),
                 new Vector2(296f, 50f),
-                () => { if (game != null && game.Player != null) game.Player.DispatchTemperature(-25f); });
+                () => { if (game != null && game.Player != null) game.Player.DispatchTemperatureStep(-1f); });
 
             touchDiluteButton = CreateButton(
                 "Touch Dilute Button",
@@ -2037,7 +2037,7 @@ namespace ChemistryLab.Desktop
                 "+25°C",
                 new Vector2(8f, 7f),
                 new Vector2(68f, 53f),
-                () => { if (game != null && game.Player != null) game.Player.DispatchTemperature(25f); });
+                () => { if (game != null && game.Player != null) game.Player.DispatchTemperatureStep(1f); });
 
             inspectorCoolButton = CreateButton(
                 "Inspector Cool Button",
@@ -2045,7 +2045,7 @@ namespace ChemistryLab.Desktop
                 "-25°C",
                 new Vector2(72f, 7f),
                 new Vector2(132f, 53f),
-                () => { if (game != null && game.Player != null) game.Player.DispatchTemperature(-25f); });
+                () => { if (game != null && game.Player != null) game.Player.DispatchTemperatureStep(-1f); });
 
             inspectorDiluteButton = CreateButton(
                 "Inspector Dilute Button",

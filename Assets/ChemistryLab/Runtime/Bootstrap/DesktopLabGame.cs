@@ -522,7 +522,8 @@ namespace ChemistryLab.Desktop
             {
                 return;
             }
-            if (selectedChemical != null)
+            var directLoad = StudentMode && selectedChemical != null;
+            if (selectedChemical != null && !directLoad)
             {
                 hud.ShowTransient(
                     LabLocalization.Text(
@@ -538,7 +539,16 @@ namespace ChemistryLab.Desktop
             }
 
             StagedSample staged;
-            if (!stagedSamples.TryGetValue(station, out staged))
+            if (directLoad)
+            {
+                staged = new StagedSample
+                {
+                    ChemicalId = selectedChemical.Id,
+                    BatchId = selectedBatchId,
+                    Grams = selectedAmountGrams
+                };
+            }
+            else if (!stagedSamples.TryGetValue(station, out staged))
             {
                 hud.ShowTransient(LabLocalization.Text(
                     "Stage a sample on the tray beside the vessel before loading.",
@@ -623,8 +633,18 @@ namespace ChemistryLab.Desktop
             var endedTitration = titrationSession != null;
             ClearTitrationSession();
             additions.Add(candidate[candidate.Count - 1]);
-            stagedSamples.Remove(station);
-            UpdateStagedSampleVisual(station);
+            if (directLoad)
+            {
+                selectedChemical = null;
+                selectedBatchId = null;
+                UpdateHeldSample();
+                hud.SetSelectedChemical(null, selectedAmountGrams, null, SynthesizedBatchCount);
+            }
+            else
+            {
+                stagedSamples.Remove(station);
+                UpdateStagedSampleVisual(station);
+            }
             bool committedNow;
             var nextOutcome = GetVesselLifecycle(station).Advance(additions, station, environment, out committedNow);
             currentVesselStation = station;
@@ -647,7 +667,8 @@ namespace ChemistryLab.Desktop
                     LabLocalization.Text("Loaded ", "Loaded ")
                     + additionGrams.ToString("0.#")
                     + " g " + stagedChemical.Formula
-                    + LabLocalization.Text(" from the tray.", " from the tray."),
+                    + LabLocalization.Text(directLoad ? " directly." : " from the tray.",
+                        directLoad ? " directly." : " from the tray."),
                     nextOutcome.Status == ReactionStatus.Blocked);
             }
             if (endedTitration && !committedNow)
@@ -3909,6 +3930,8 @@ namespace ChemistryLab.Desktop
                 && labSafety.GasTrapConnected == gasTrapWasConnected;
             StudentMode = studentModeBeforeSafetyTest;
 
+            var studentModeBeforeSampleFlowTest = StudentMode;
+            StudentMode = false;
             var workbenchAdditionsBeforeHandTest = GetVesselAdditionCount(LabStation.Workbench);
             SelectChemical("copper-sulfate");
             AddSelectedToVessel(LabStation.Workbench);
@@ -3933,6 +3956,7 @@ namespace ChemistryLab.Desktop
             vesselAdditions[LabStation.Workbench].Clear();
             RefreshVesselVisual(LabStation.Workbench);
             player.transform.position = playerPositionBeforePlacementTest;
+            StudentMode = studentModeBeforeSampleFlowTest;
 
             var additions = new List<VesselAddition>
             {
