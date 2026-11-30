@@ -23,6 +23,7 @@ namespace ChemistryLab.Desktop
         private Text quickSelectionText;
         private Text promptText;
         private Text secondaryControlsText;
+        private Text footerHintText;
         private Text buretteText;
         private Text titrationResultText;
         private Text selectedFormulaText;
@@ -83,6 +84,7 @@ namespace ChemistryLab.Desktop
         private GameObject experimentPreviousSelection;
         private int highlightedExperimentIndex;
         private GameObject touchControlsRoot;
+        private GameObject touchRightActions;
         private bool touchControlsEnabled;
         public bool TouchControlsEnabled { get { return touchControlsEnabled; } }
         private LabTouchZone moveTouchZone;
@@ -657,8 +659,8 @@ namespace ChemistryLab.Desktop
             if (updateLabels)
             {
                 SetButtonLabel("Touch Collect Button",
-                    session == null ? "C · COLLECT" : "C · CLEAR VESSEL",
-                    session == null ? "C · COLLECT" : "C · CLEAR VESSEL");
+                    session == null ? "C  Collect" : "C  Clear",
+                    session == null ? "C  Collect" : "C  Clear");
                 SetButtonLabel("Inspector Collect Button",
                     session == null ? "COLLECT" : "CLEAR VESSEL",
                     session == null ? "COLLECT" : "CLEAR VESSEL");
@@ -1015,6 +1017,7 @@ namespace ChemistryLab.Desktop
         public void SetInspectorVisible(bool visible, bool immediate = false)
         {
             inspectorVisible = visible;
+            if (touchRightActions != null) touchRightActions.SetActive(!visible);
             if (inspectorGroup == null || inspectorRect == null)
             {
                 return;
@@ -1166,18 +1169,18 @@ namespace ChemistryLab.Desktop
             SetButtonLabel("Main Menu Quit Button", "QUIT TO DESKTOP", "QUIT TO DESKTOP");
             SetButtonLabel("Settings Back Button", "BACK", "BACK");
             SetButtonLabel("Reaction Skip Button", "SKIP", "SKIP");
-            SetButtonLabel("Touch Interact Button", "E · INTERACT", "E · INTERACT");
-            SetButtonLabel("Touch Inspect Button", "V · INSPECT", "V · INSPECT");
-            SetButtonLabel("Touch Put Away Button", "BS · PUT AWAY", "BS · PUT AWAY");
+            SetButtonLabel("Touch Interact Button", "E  Interact", "E  Interact");
+            SetButtonLabel("Touch Inspect Button", "V  Inspect", "V  Inspect");
+            SetButtonLabel("Touch Put Away Button", "BS  Put Away", "BS  Put Away");
             SetNamedText("Inspector Title", "ANALYSIS · V TO CLOSE", "ANALYSIS · V TO CLOSE");
-            SetButtonLabel("Touch Pause Button", "ESC · PAUSE", "ESC · PAUSE");
-            SetButtonLabel("Touch Amount Minus Button", "[ -1g", "[ -1g");
-            SetButtonLabel("Touch Amount Plus Button", "] +1g", "] +1g");
-            SetButtonLabel("Touch Heat Button", "HEAT +", "HEAT +");
-            SetButtonLabel("Touch Cool Button", "COOL -", "COOL -");
+            SetButtonLabel("Touch Pause Button", "ESC  Pause", "ESC  Pause");
+            SetButtonLabel("Touch Amount Minus Button", "[  -1 g", "[  -1 g");
+            SetButtonLabel("Touch Amount Plus Button", "]  +1 g", "]  +1 g");
+            SetButtonLabel("Touch Heat Button", "PG↑  Heat +", "PG↑  Heat +");
+            SetButtonLabel("Touch Cool Button", "PG↓  Cool -", "PG↓  Cool -");
             SetButtonLabel("Touch Dilute Button", "F8 · DILUTE " + game.SelectedDilutionMillilitres.ToString("0") + " mL",
                 "F8 · DILUTE " + game.SelectedDilutionMillilitres.ToString("0") + " mL");
-            SetButtonLabel("Touch Collect Button", "C · COLLECT", "C · COLLECT");
+            SetButtonLabel("Touch Collect Button", "C  Collect", "C  Collect");
             SetButtonLabel("Touch Inventory Button", "I · STOCK", "I · STOCK");
             if (touchInventoryButton != null) touchInventoryButton.gameObject.SetActive(!DesktopLabGame.StudentMode);
             SetButtonLabel("Inspector Close Button", "CLOSE · V", "CLOSE · V");
@@ -1570,8 +1573,8 @@ namespace ChemistryLab.Desktop
                 Vector2.zero,
                 new Vector2(1f, 0f),
                 Vector2.zero,
-                new Vector2(16f, 14f),
-                new Vector2(-16f, 94f),
+                new Vector2(0f, 0f),
+                new Vector2(0f, 44f),
                 LabTheme.WithAlpha(LabTheme.UiCard, 0.80f));
             AddOutline(footer, LabTheme.WithAlpha(LabTheme.UiBorderGlow, 0.28f), new Vector2(1f, -1f));
             CreatePanel(
@@ -1593,10 +1596,17 @@ namespace ChemistryLab.Desktop
                 FontStyle.Bold,
                 LabTheme.UiText,
                 TextAnchor.MiddleLeft,
-                new Vector2(0f, 0.48f),
-                new Vector2(0.87f, 1f),
-                new Vector2(20f, 0f),
-                Vector2.zero);
+                Vector2.zero,
+                Vector2.one,
+                new Vector2(10f, 1f),
+                new Vector2(-10f, -1f));
+            footerHintText = footer.transform.Find("Movement Controls").GetComponent<Text>();
+            footerHintText.fontSize = 11;
+            footerHintText.resizeTextForBestFit = true;
+            footerHintText.resizeTextMinSize = 9;
+            footerHintText.resizeTextMaxSize = 11;
+            footerHintText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            footerHintText.verticalOverflow = VerticalWrapMode.Truncate;
 
             quickSelectionText = CreateText("Quick Selection", footer.transform,
                 LabLocalization.Text("1–9  SELECT SAMPLE", "1–9  SELECT SAMPLE"),
@@ -1657,6 +1667,15 @@ namespace ChemistryLab.Desktop
                 bodyFont, 14, FontStyle.Normal, LabTheme.UiText, TextAnchor.MiddleRight,
                 new Vector2(0.58f, 0f), new Vector2(1f, 0.46f),
                 Vector2.zero, new Vector2(-20f, 0f));
+            secondaryControlsText.gameObject.SetActive(false);
+            quickSelectionText.gameObject.SetActive(false);
+            for (var i = 0; i < footer.transform.childCount; i++)
+            {
+                var child = footer.transform.GetChild(i);
+                if (child.name == "Diagnostics Control" || child.name == "Audio Control"
+                    || child.name == "Accessibility") child.gameObject.SetActive(false);
+            }
+            UpdateSecondaryControls();
         }
 
         private void CreateTitrationPanels(Transform parent)
@@ -1686,39 +1705,40 @@ namespace ChemistryLab.Desktop
 
         private void UpdateSecondaryControls()
         {
-            if (secondaryControlsText == null)
+            var hint = footerHintText != null ? footerHintText : secondaryControlsText;
+            if (hint == null)
             {
                 return;
             }
 
             if (vesselAimed && displayedTitrationSession != null)
             {
-                secondaryControlsText.text = LabLocalization.Text(
+                hint.text = LabLocalization.Text(
                     "V DATA · N TITRATE · T TAP/HOLD · C CLEAR · ESC",
                     "V DATA · N TITRATE · T TAP/HOLD · C CLEAR · ESC");
             }
             else if (vesselAimed)
             {
-                secondaryControlsText.text = LabLocalization.Text(
+                hint.text = LabLocalization.Text(
                     "V DATA · BS STOW · PG HEAT · C COLLECT · N TITRATE · T TAP/HOLD · ESC",
                     "V DATA · BS STOW · PG HEAT · C COLLECT · N TITRATE · T TAP/HOLD · ESC");
             }
             else if (displayedTitrationSession != null)
             {
-                secondaryControlsText.text = LabLocalization.Text(
+                hint.text = LabLocalization.Text(
                     "V INSPECT   BS STOW   PG HEAT   C CLEAR VESSEL   ESC PAUSE",
                     "V INSPECT   BS STOW   PG HEAT   C CLEAR VESSEL   ESC PAUSE");
             }
             else
             {
-                secondaryControlsText.text = LabLocalization.Text(
+                hint.text = LabLocalization.Text(
                     "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE",
                     "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE");
             }
-            secondaryControlsText.fontSize = vesselAimed ? 12 : 14;
+            hint.fontSize = 11;
             if (vesselAimed && DesktopLabGame.StudentMode && game != null)
             {
-                secondaryControlsText.text += " · F8 " + game.SelectedDilutionMillilitres.ToString("0") + " mL [ / ]";
+                hint.text += " · F8 " + game.SelectedDilutionMillilitres.ToString("0") + " mL [ / ]";
             }
         }
 
@@ -2054,6 +2074,7 @@ namespace ChemistryLab.Desktop
 
             moveTouchZone = movePadArea.AddComponent<LabTouchZone>();
             moveTouchZone.Initialise(TouchZoneMode.Movement, moveKnob.GetComponent<RectTransform>());
+            moveBasePlate.SetActive(Input.touchSupported);
 
             // Right Look Pad (swiping outside buttons rotates camera)
             var lookPadArea = CreatePanel(
@@ -2079,11 +2100,21 @@ namespace ChemistryLab.Desktop
             var rightActions = CreatePanel(
                 "Touch Primary Actions",
                 touchControlsRoot.transform,
-                new Vector2(1f, 0f),
-                new Vector2(1f, 0f),
-                new Vector2(1f, 0f),
-                new Vector2(-190f, 65f),
-                new Vector2(-10f, 320f),
+                new Vector2(1f, 0.5f),
+                new Vector2(1f, 0.5f),
+                new Vector2(1f, 0.5f),
+                new Vector2(-160f, -139f),
+                new Vector2(-10f, 139f),
+                Color.clear);
+            touchRightActions = rightActions;
+            var leftActions = CreatePanel(
+                "Touch Left Actions",
+                touchControlsRoot.transform,
+                new Vector2(0f, 0.5f),
+                new Vector2(0f, 0.5f),
+                new Vector2(0f, 0.5f),
+                new Vector2(10f, -116f),
+                new Vector2(160f, 116f),
                 Color.clear);
             var rightImg = rightActions.GetComponent<Image>();
             if (rightImg != null)
@@ -2094,7 +2125,7 @@ namespace ChemistryLab.Desktop
             touchInteractButton = CreateButton(
                 "Touch Interact Button",
                 rightActions.transform,
-                "E · INTERACT",
+                "E  Interact",
                 new Vector2(0f, 0f),
                 new Vector2(180f, 54f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchInteract(); });
@@ -2107,7 +2138,7 @@ namespace ChemistryLab.Desktop
             touchInspectButton = CreateButton(
                 "Touch Inspect Button",
                 rightActions.transform,
-                "V · INSPECT",
+                "V  Inspect",
                 new Vector2(0f, 62f),
                 new Vector2(180f, 116f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchInspect(); });
@@ -2115,7 +2146,7 @@ namespace ChemistryLab.Desktop
             touchPutAwayButton = CreateButton(
                 "Touch Put Away Button",
                 rightActions.transform,
-                "BS · PUT AWAY",
+                "BS  Put Away",
                 new Vector2(0f, 124f),
                 new Vector2(180f, 178f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchPutAway(); });
@@ -2123,7 +2154,7 @@ namespace ChemistryLab.Desktop
             touchPauseButton = CreateButton(
                 "Touch Pause Button",
                 rightActions.transform,
-                "ESC · PAUSE",
+                "ESC  Pause",
                 new Vector2(0f, 186f),
                 new Vector2(180f, 240f),
                 () => { if (game != null) game.HandleEscape(); });
@@ -2201,35 +2232,60 @@ namespace ChemistryLab.Desktop
                 () => { if (game != null && game.Player != null) game.Player.DispatchInventory(); });
 
             touchInventoryButton.gameObject.SetActive(!DesktopLabGame.StudentMode);
-            var primaryRect = rightActions.GetComponent<RectTransform>();
-            primaryRect.offsetMin = new Vector2(-204f, 120f);
-            primaryRect.offsetMax = new Vector2(-12f, 536f);
-            var primary = new[] { touchInteractButton, touchInspectButton, touchPutAwayButton, touchPauseButton };
-            for (var i = 0; i < primary.Length; i++)
-                SetTouchTarget(primary[i], new Vector2(0f, i * 104f), new Vector2(192f, i * 104f + 96f));
-            var secondaryRect = bottomActions.GetComponent<RectTransform>();
-            secondaryRect.offsetMin = new Vector2(-416f, 12f);
-            secondaryRect.offsetMax = new Vector2(416f, 108f);
-            var secondary = new[] { touchAmountMinusButton, touchAmountPlusButton, touchHeatButton,
-                touchCoolButton, touchDiluteButton, touchCollectButton, touchInventoryButton };
-            for (var i = 0; i < secondary.Length; i++)
-                SetTouchTarget(secondary[i], new Vector2(i * 120f, 0f), new Vector2(i * 120f + 112f, 96f));
+            var left = new[] { touchAmountMinusButton, touchAmountPlusButton, touchHeatButton, touchCoolButton, touchDiluteButton };
+            for (var i = 0; i < left.Length; i++)
+            {
+                left[i].transform.SetParent(leftActions.transform, false);
+                var row = left.Length - 1 - i;
+                SetTouchTarget(left[i], new Vector2(0f, 4f + row * 46f), new Vector2(150f, 44f + row * 46f));
+            }
+            var right = new[] { touchCollectButton, touchInteractButton, touchInspectButton,
+                touchPutAwayButton, touchPauseButton, touchInventoryButton };
+            for (var i = 0; i < right.Length; i++)
+            {
+                right[i].transform.SetParent(rightActions.transform, false);
+                SetTouchTarget(right[i], new Vector2(0f, 4f + i * 46f), new Vector2(150f, 44f + i * 46f));
+            }
+            SetCompactTouchStyle(left);
+            SetCompactTouchStyle(right);
             touchControlsRoot.SetActive(touchControlsEnabled);
         }
 
         private static void SetTouchTarget(Button button, Vector2 min, Vector2 max)
         {
             var rect = button.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.zero;
             rect.offsetMin = min; rect.offsetMax = max;
             var label = button.GetComponentInChildren<Text>();
-            label.fontSize = 24;
-            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.fontSize = 14;
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
             label.verticalOverflow = VerticalWrapMode.Truncate;
             label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 20;
-            label.resizeTextMaxSize = 24;
-            label.rectTransform.offsetMin = new Vector2(4f, 0f);
-            label.rectTransform.offsetMax = new Vector2(-4f, 0f);
+            label.resizeTextMinSize = 10;
+            label.resizeTextMaxSize = 14;
+            label.rectTransform.offsetMin = new Vector2(6f, 0f);
+            label.rectTransform.offsetMax = new Vector2(-6f, 0f);
+        }
+
+        private static void SetCompactTouchStyle(Button[] buttons)
+        {
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                var image = buttons[i].GetComponent<Image>();
+                var outline = buttons[i].GetComponent<Outline>();
+                var normal = new Color(0.035f, 0.055f, 0.07f, 0.55f);
+                var hover = new Color(0.20f, 0.15f, 0.08f, 0.88f);
+                var colors = buttons[i].colors;
+                colors.normalColor = normal;
+                colors.highlightedColor = hover;
+                colors.selectedColor = hover;
+                colors.pressedColor = new Color(0.30f, 0.21f, 0.08f, 0.92f);
+                buttons[i].colors = colors;
+                image.color = normal;
+                outline.effectColor = new Color(0.91f, 0.66f, 0.25f, 0.72f);
+                outline.effectDistance = new Vector2(1f, -1f);
+            }
         }
 
         private void CreateInspector(Transform parent)
