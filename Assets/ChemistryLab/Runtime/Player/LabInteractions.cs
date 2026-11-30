@@ -782,7 +782,8 @@ namespace ChemistryLab.Desktop
             {
                 if (moveTouchZone != null) moveTouchZone.ResetPointer();
                 if (lookTouchZone != null) lookTouchZone.ResetPointer();
-                game.HandleEscape();
+                if (game.Hud != null && game.Hud.InspectorVisible) game.ToggleInspector(false);
+                else game.HandleEscape();
                 return;
             }
 
@@ -797,13 +798,25 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
+            var inspectorFocused = game.Hud != null && game.Hud.InspectorVisible;
+            if (inspectorFocused)
+            {
+                if (Input.GetKeyDown(KeyCode.UpArrow)) game.Hud.ScrollInspector(1f);
+                if (Input.GetKeyDown(KeyCode.DownArrow)) game.Hud.ScrollInspector(-1f);
+                var inspectorWheel = Input.GetAxis("Mouse ScrollWheel");
+                if (Mathf.Abs(inspectorWheel) > 0.001f)
+                    game.Hud.ScrollInspector(Mathf.Sign(inspectorWheel));
+            }
+
             // Contextual desktop mouse cursor release without stranding pointer lock
-            if (Input.GetKeyDown(KeyCode.LeftAlt) || Input.GetKeyDown(KeyCode.RightAlt))
+            if (!inspectorFocused
+                && (Input.GetKeyDown(KeyCode.LeftAlt) || Input.GetKeyDown(KeyCode.RightAlt)))
             {
                 ToggleCursorLock();
             }
 
-            if (Cursor.lockState != CursorLockMode.Locked && !paused && !game.Hud.TouchControlsEnabled)
+            if (Cursor.lockState != CursorLockMode.Locked && !paused && !inspectorFocused
+                && !game.Hud.TouchControlsEnabled)
             {
                 if (Input.GetMouseButtonDown(0))
                 {
@@ -931,11 +944,17 @@ namespace ChemistryLab.Desktop
                 DispatchInventory();
             }
 
-            UpdateLook();
-            UpdateMovement();
+            if (!inspectorFocused)
+            {
+                UpdateLook();
+                UpdateMovement();
+            }
             UpdateInteraction();
-            UpdateZoom();
-            UpdateCameraMotion();
+            if (!inspectorFocused)
+            {
+                UpdateZoom();
+                UpdateCameraMotion();
+            }
             game.UpdatePlayerZone(transform.position);
         }
 

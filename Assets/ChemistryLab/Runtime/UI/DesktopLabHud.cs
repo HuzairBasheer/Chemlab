@@ -78,6 +78,9 @@ namespace ChemistryLab.Desktop
         private Coroutine inspectorAnimation;
         private Coroutine transientAnimation;
         private bool inspectorVisible;
+        private GameObject inspectorPreviousSelection;
+        private ScrollRect selectedDetailsScroll;
+        private ScrollRect vesselDetailsScroll;
         private bool vesselAimed;
         private TitrationSession displayedTitrationSession;
         private double displayedTitrationPH = 7d;
@@ -229,7 +232,7 @@ namespace ChemistryLab.Desktop
                     && quickSelectionText != null
                     && reactionOverlay != null
                     && LanguageUiReady
-                    && PauseButtonCount == 3
+                    && PauseButtonCount == 4
                     && MenuButtonCount == 12
                     && PointerInputReady;
             }
@@ -559,6 +562,7 @@ namespace ChemistryLab.Desktop
             var guides = ExperimentGuides.All;
             if (highlightedExperimentIndex < 0 || highlightedExperimentIndex >= guides.Length) return;
             ExperimentGuides.Selected = guides[highlightedExperimentIndex];
+            RefreshPauseExperimentTitle();
             if (DesktopLabGame.StudentMode && game != null)
                 SetQuickSelectionLegend(game.QuickChemicalLegend());
             RefreshPinnedMission();
@@ -616,7 +620,13 @@ namespace ChemistryLab.Desktop
                 var button = quickSlotButtons[slot];
                 if (button == null) continue;
                 var label = button.GetComponentInChildren<Text>();
-                if (label != null) label.text = (slot + 1) + " " + game.QuickChemicalFormula(slot);
+                if (label != null && game != null)
+                {
+                    var formula = game.QuickChemicalFormula(slot);
+                    var hydrateSeparator = formula.IndexOf('·');
+                    if (hydrateSeparator >= 0) formula = formula.Substring(0, hydrateSeparator);
+                    label.text = "<size=12>" + (slot + 1) + "</size>  <size=14>" + formula + "</size>";
+                }
                 var selected = slot == activeQuickSlot;
                 var image = button.GetComponent<Image>();
                 if (image != null) image.color = selected
@@ -629,8 +639,8 @@ namespace ChemistryLab.Desktop
                 if (label != null)
                 {
                     label.resizeTextForBestFit = true;
-                    label.resizeTextMinSize = 8;
-                    label.resizeTextMaxSize = 11;
+                    label.resizeTextMinSize = 14;
+                    label.resizeTextMaxSize = 15;
                     label.horizontalOverflow = HorizontalWrapMode.Wrap;
                     label.verticalOverflow = VerticalWrapMode.Truncate;
                 }
@@ -806,6 +816,7 @@ namespace ChemistryLab.Desktop
                         "Go to chemical storage, aim at a bottle and press E.\n\n"
                         + "SYNTHESIZED INVENTORY\n" + inventoryCount
                         + " batch(es) · press I to select a saved batch.");
+                ResetInspectorScroll(selectedDetailsScroll);
                 return;
             }
 
@@ -837,6 +848,7 @@ namespace ChemistryLab.Desktop
                             + LabLocalization.Text(" · remaining ", " · remaining ") + batch.AvailableGrams.ToString("0.000") + " g"
                             + LabLocalization.Text(" · purity ", " · purity ") + (batch.PurityFraction * 100f).ToString("0.0") + "%\n"
                             + LabLocalization.Text("Source: ", "Source: ") + batch.SourceEquation));
+            ResetInspectorScroll(selectedDetailsScroll);
         }
 
         private static string DisplaySynthesizedText(string value)
@@ -873,6 +885,7 @@ namespace ChemistryLab.Desktop
                 + LabLocalization.Text("COMMON OXIDATION STATES\n", "COMMON OXIDATION STATES\n") + element.OxidationStates + "\n\n"
                 + LabLocalization.Text("CHEMICAL PROPERTIES\n", "CHEMICAL PROPERTIES\n") + element.ChemicalProperties + "\n\n"
                 + LabLocalization.Text("OCCURRENCE\n", "OCCURRENCE\n") + element.Occurrence;
+            ResetInspectorScroll(selectedDetailsScroll);
             ShowChemicalSection();
         }
 
@@ -1064,6 +1077,24 @@ namespace ChemistryLab.Desktop
 
         public void SetInspectorVisible(bool visible, bool immediate = false)
         {
+            if (visible != inspectorVisible)
+            {
+                if (visible)
+                {
+                    inspectorPreviousSelection = EventSystem.current == null
+                        ? null : EventSystem.current.currentSelectedGameObject;
+                    if (game != null && game.Player != null) game.Player.SetCursorLocked(false);
+                }
+                else
+                {
+                    if (game != null && game.Player != null)
+                        game.Player.SetCursorLocked(!touchControlsEnabled);
+                    if (EventSystem.current != null)
+                        EventSystem.current.SetSelectedGameObject(inspectorPreviousSelection != null
+                            && inspectorPreviousSelection.activeInHierarchy ? inspectorPreviousSelection : null);
+                    inspectorPreviousSelection = null;
+                }
+            }
             inspectorVisible = visible;
             if (touchRightActions != null) touchRightActions.SetActive(!visible);
             if (inspectorGroup == null || inspectorRect == null)
@@ -1089,6 +1120,15 @@ namespace ChemistryLab.Desktop
             inspectorAnimation = StartCoroutine(AnimateInspector(visible));
         }
 
+        public void ScrollInspector(float direction)
+        {
+            var scroll = selectedSection != null && selectedSection.activeSelf
+                ? selectedDetailsScroll : vesselDetailsScroll;
+            if (scroll != null)
+                scroll.verticalNormalizedPosition = Mathf.Clamp01(
+                    scroll.verticalNormalizedPosition + direction * 0.12f);
+        }
+
         public void SetPaused(bool paused)
         {
             if (!paused)
@@ -1112,12 +1152,24 @@ namespace ChemistryLab.Desktop
 
         public void ShowPauseMenu()
         {
+            RefreshPauseExperimentTitle();
             SetMenuState(false, true, false);
             settingsReturnToMainMenu = false;
             if (resumeButton != null)
             {
                 resumeButton.Select();
             }
+        }
+
+        private void RefreshPauseExperimentTitle()
+        {
+            var title = ExperimentGuides.Selected == null
+                ? "None" : (ExperimentGuides.Selected.title ?? "None");
+            SetNamedText("Pause Copy Left",
+                "CURRENT EXPERIMENT: " + title
+                + "\n\nMOVE  WASD\nLOOK  Mouse\nZOOM  Z / wheel\nSELECT CHEMICAL  1–9\nTAKE / STAGE  E\nLOAD INTO VESSEL  F\nPUT AWAY  Backspace\nMASS  [ ]",
+                "CURRENT EXPERIMENT: " + title
+                + "\n\nMOVE  WASD\nLOOK  Mouse\nZOOM  Z / wheel\nSELECT CHEMICAL  1–9\nTAKE / STAGE  E\nLOAD INTO VESSEL  F\nPUT AWAY  Backspace\nMASS  [ ]");
         }
 
         public void ShowSettingsFromMainMenu()
@@ -1153,31 +1205,16 @@ namespace ChemistryLab.Desktop
         {
             DisplayLanguage = LabLocalization.Current;
             SetNamedText("Pause Title", "PRACTICAL PAUSED", "PRACTICAL PAUSED");
-            SetNamedText(
-                "Pause Copy",
-                "CURRENT OBJECTIVE\n"
-                + "Create blue Cu(OH)₂ precipitate from CuSO₄·5H₂O and NaOH at the central bench.\n\n"
-                + "PHYSICAL WORKFLOW\n"
-                + "Take bottle → stage it on the tray beside the vessel → press E at the vessel to load it.\n"
-                + "A reaction does not occur while a chemical is still in your hand.\n\n"
-                + "CONTROLS\n"
-                + "Mouse — look    WASD — move    Shift — run    E — interact\n"
-                + "1–9 — samples    V — data    F — load / fan    R — heat\n"
-                + "Page Up / Down — temperature    F8 — dilute    SPACE — skip close-up",
-                "CURRENT OBJECTIVE\n"
-                + "Create blue Cu(OH)₂ precipitate from CuSO₄·5H₂O and NaOH at the central bench.\n\n"
-                + "PHYSICAL WORKFLOW\n"
-                + "Take bottle → place it on the tray → press E at the vessel to load it.\n"
-                + "No reaction occurs while a chemical is still in your hand.\n\n"
-                + "CONTROLS\n"
-                + "Mouse — look    WASD — move    Shift — run    E — interact\n"
-                + "1–9 — samples    V — data    F — load / fan    R — heat\n"
-                + "Page Up / Down — temperature    F8 — dilute    SPACE — skip close-up");
-            if (DesktopLabGame.StudentMode)
-            {
-                const string studentControls = "WASD move · 1-9 chemical · F load · R heat · V inspect · Tab experiments · C clear";
-                SetNamedText("Pause Copy", studentControls, studentControls);
-            }
+            var selectedExperimentTitle = ExperimentGuides.Selected == null
+                ? "None" : (ExperimentGuides.Selected.title ?? "None");
+            SetNamedText("Pause Copy Left",
+                "CURRENT EXPERIMENT: " + selectedExperimentTitle
+                + "\n\nMOVE  WASD\nLOOK  Mouse\nZOOM  Z / wheel\nSELECT CHEMICAL  1–9\nTAKE / STAGE  E\nLOAD INTO VESSEL  F\nPUT AWAY  Backspace\nMASS  [ ]",
+                "CURRENT EXPERIMENT: " + selectedExperimentTitle
+                + "\n\nMOVE  WASD\nLOOK  Mouse\nZOOM  Z / wheel\nSELECT CHEMICAL  1–9\nTAKE / STAGE  E\nLOAD INTO VESSEL  F\nPUT AWAY  Backspace\nMASS  [ ]");
+            SetNamedText("Pause Copy Right",
+                "HEAT  R / PgUp\nCOOL  PgDn\nDILUTE  F8\nCOLLECT / CLEAR  C\nINSPECT  V · scroll · V/Esc close\nEXPERIMENTS  Tab / Q\nTITRATION  N start, T dispense\nAUDIO  F9\nREDUCED MOTION  F10\nPAUSE  Esc",
+                "HEAT  R / PgUp\nCOOL  PgDn\nDILUTE  F8\nCOLLECT / CLEAR  C\nINSPECT  V · scroll · V/Esc close\nEXPERIMENTS  Tab / Q\nTITRATION  N start, T dispense\nAUDIO  F9\nREDUCED MOTION  F10\nPAUSE  Esc");
             SetNamedText("Main Menu Eyebrow", "CHEMISTRY SIMULATION · 3D LABORATORY", "CHEMISTRY SIMULATION · 3D LABORATORY");
             SetNamedText(
                 "Main Menu Copy",
@@ -1208,7 +1245,8 @@ namespace ChemistryLab.Desktop
                 quickSelectionText.text = LabLocalization.Text("1–9  SELECT SAMPLE", "1–9  SELECT SAMPLE");
             RefreshMissionBoard();
             SetButtonLabel("Help Button", "GUIDE · ESC", "GUIDE · ESC");
-            SetButtonLabel("Resume Button", "START / RESUME PRACTICAL", "START / RESUME PRACTICAL");
+            SetButtonLabel("Resume Button", "RESUME", "RESUME");
+            SetButtonLabel("Pause Experiments Button", "EXPERIMENTS", "EXPERIMENTS");
             SetButtonLabel("Settings Button", "SETTINGS", "SETTINGS");
             SetButtonLabel("Back To Main Menu Button", "BACK TO MAIN MENU", "BACK TO MAIN MENU");
             SetButtonLabel("Start Game Button", "START / CONTINUE", "START / CONTINUE");
@@ -1475,6 +1513,9 @@ namespace ChemistryLab.Desktop
                 Vector2.one,
                 new Vector2(18f, 8f),
                 new Vector2(-12f, -8f));
+            missionText.fontSize = 13;
+            missionText.resizeTextMinSize = 13;
+            missionText.resizeTextMaxSize = 13;
 
             if (!DesktopLabGame.StudentMode)
             {
@@ -1650,10 +1691,10 @@ namespace ChemistryLab.Desktop
                 new Vector2(10f, 1f),
                 new Vector2(-10f, -1f));
             footerHintText = footer.transform.Find("Movement Controls").GetComponent<Text>();
-            footerHintText.fontSize = 11;
+            footerHintText.fontSize = 13;
             footerHintText.resizeTextForBestFit = true;
-            footerHintText.resizeTextMinSize = 9;
-            footerHintText.resizeTextMaxSize = 11;
+            footerHintText.resizeTextMinSize = 13;
+            footerHintText.resizeTextMaxSize = 13;
             footerHintText.horizontalOverflow = HorizontalWrapMode.Overflow;
             footerHintText.verticalOverflow = VerticalWrapMode.Truncate;
 
@@ -1784,7 +1825,9 @@ namespace ChemistryLab.Desktop
                     "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE",
                     "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE");
             }
-            hint.fontSize = 11;
+            hint.fontSize = 13;
+            hint.resizeTextMinSize = 13;
+            hint.resizeTextMaxSize = 13;
             if (vesselAimed && DesktopLabGame.StudentMode && game != null)
             {
                 hint.text += " · F8 " + game.SelectedDilutionMillilitres.ToString("0") + " mL [ / ]";
@@ -1799,8 +1842,8 @@ namespace ChemistryLab.Desktop
                 new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0f),
-                new Vector2(-272f, 50f),
-                new Vector2(272f, 92f),
+                new Vector2(-500f, 48f),
+                new Vector2(500f, 98f),
                 Color.clear);
             strip.GetComponent<Image>().raycastTarget = false;
 
@@ -1811,11 +1854,11 @@ namespace ChemistryLab.Desktop
                     "Quick Slot " + (slot + 1),
                     strip.transform,
                     (slot + 1) + " —",
-                    new Vector2(2f + slot * 60f, 3f),
-                    new Vector2(58f + slot * 60f, 39f),
+                    new Vector2(2f + slot * 110f, 3f),
+                    new Vector2(108f + slot * 110f, 47f),
                     () => { if (game != null) game.SelectQuickChemical(index); });
                 SetTouchTarget(quickSlotButtons[slot],
-                    new Vector2(2f + slot * 60f, 3f), new Vector2(58f + slot * 60f, 39f));
+                    new Vector2(2f + slot * 110f, 3f), new Vector2(108f + slot * 110f, 47f));
             }
 
             SetCompactTouchStyle(quickSlotButtons);
@@ -1906,7 +1949,7 @@ namespace ChemistryLab.Desktop
                 entryLabel.rectTransform.offsetMin = new Vector2(8f, 2f);
                 entryLabel.rectTransform.offsetMax = new Vector2(-104f, -2f);
                 entryLabel.fontSize = 13;
-                entryLabel.resizeTextMinSize = 10;
+                entryLabel.resizeTextMinSize = 13;
                 entryLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
 
                 var mode = string.Equals(guide.mode, "simulated", StringComparison.OrdinalIgnoreCase)
@@ -1915,7 +1958,7 @@ namespace ChemistryLab.Desktop
                     new Vector2(1f, .5f), new Vector2(1f, .5f), new Vector2(1f, .5f),
                     new Vector2(-100f, -13f), new Vector2(-6f, 13f),
                     LabTheme.WithAlpha(LabTheme.UiAccent, .22f));
-                CreateText("Experiment Mode Label", badge.transform, mode, monoFont, 9,
+                CreateText("Experiment Mode Label", badge.transform, mode, monoFont, 13,
                     FontStyle.Bold, LabTheme.UiEquation, TextAnchor.MiddleCenter,
                     Vector2.zero, Vector2.one, new Vector2(2f, 0f), new Vector2(-2f, 0f));
                 experimentEntryButtons.Add(entry);
@@ -2342,7 +2385,7 @@ namespace ChemistryLab.Desktop
             label.horizontalOverflow = HorizontalWrapMode.Wrap;
             label.verticalOverflow = VerticalWrapMode.Truncate;
             label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 10;
+            label.resizeTextMinSize = 13;
             label.resizeTextMaxSize = 14;
             label.rectTransform.offsetMin = new Vector2(6f, 0f);
             label.rectTransform.offsetMax = new Vector2(-6f, 0f);
@@ -2469,6 +2512,7 @@ namespace ChemistryLab.Desktop
                 Vector2.one,
                 new Vector2(0f, 0f),
                 new Vector2(0f, -96f));
+            selectedDetailsText.resizeTextMinSize = 13;
 
             vesselSection = new GameObject("Vessel Section", typeof(RectTransform));
             vesselSection.transform.SetParent(inspectorPanel.transform, false);
@@ -2515,9 +2559,12 @@ namespace ChemistryLab.Desktop
                 Vector2.one,
                 Vector2.zero,
                 new Vector2(0f, -96f));
+            vesselDetailsText.resizeTextMinSize = 13;
 
-            MakeScrollable(selectedDetailsText);
-            MakeScrollable(vesselDetailsText);
+            selectedDetailsScroll = MakeScrollable(selectedDetailsText);
+            vesselDetailsScroll = MakeScrollable(vesselDetailsText);
+            selectedDetailsScroll.scrollSensitivity = 0f;
+            vesselDetailsScroll.scrollSensitivity = 0f;
 
             var inspectorActions = CreatePanel(
                 "Inspector Actions Bar",
@@ -2601,8 +2648,8 @@ namespace ChemistryLab.Desktop
             var label = button == null ? null : button.GetComponentInChildren<Text>();
             if (label == null) return;
             label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 9;
-            label.resizeTextMaxSize = 12;
+            label.resizeTextMinSize = 13;
+            label.resizeTextMaxSize = 15;
             label.horizontalOverflow = HorizontalWrapMode.Wrap;
             label.verticalOverflow = VerticalWrapMode.Truncate;
         }
@@ -2645,51 +2692,63 @@ namespace ChemistryLab.Desktop
                 new Vector2(36f, 368f),
                 new Vector2(-36f, -30f));
 
-            CreateText(
-                "Pause Copy",
+            var pauseCopyLeft = CreateText(
+                "Pause Copy Left",
                 card.transform,
-                "CURRENT OBJECTIVE\n"
-                + "Create blue Cu(OH)₂ precipitate from CuSO₄·5H₂O and NaOH at the central bench.\n\n"
-                + "PHYSICAL WORKFLOW\n"
-                + "Take bottle → stage it on the tray beside the vessel → press E at the vessel to load it.\n"
-                + "A reaction does not occur while a chemical is still in your hand.\n\n"
-                + "CONTROLS\n"
-                + "Mouse — look    WASD — move    Shift — run    E — interact\n"
-                + "1–9 — samples    V — data    F — load / fan    R — heat\n"
-                + "Page Up / Down — temperature    F8 — dilute    SPACE — skip close-up",
+                "CURRENT EXPERIMENT: None\n\nMOVE  WASD\nLOOK  Mouse\nZOOM  Z / wheel\nSELECT CHEMICAL  1–9\nTAKE / STAGE  E\nLOAD INTO VESSEL  F\nPUT AWAY  Backspace\nMASS  [ ]",
                 bodyFont,
-                16,
+                15,
                 FontStyle.Normal,
                 LabTheme.UiTextDim,
                 TextAnchor.UpperLeft,
                 Vector2.zero,
                 Vector2.one,
                 new Vector2(36f, 190f),
+                new Vector2(-340f, -98f));
+            pauseCopyLeft.resizeTextMinSize = 13;
+
+            var pauseCopyRight = CreateText(
+                "Pause Copy Right",
+                card.transform,
+                "HEAT  R / PgUp\nCOOL  PgDn\nDILUTE  F8\nCOLLECT / CLEAR  C\nINSPECT  V · scroll · V/Esc close\nEXPERIMENTS  Tab / Q\nTITRATION  N start, T dispense\nAUDIO  F9\nREDUCED MOTION  F10\nPAUSE  Esc",
+                bodyFont,
+                15,
+                FontStyle.Normal,
+                LabTheme.UiTextDim,
+                TextAnchor.UpperLeft,
+                Vector2.zero,
+                Vector2.one,
+                new Vector2(340f, 190f),
                 new Vector2(-36f, -98f));
+            pauseCopyRight.resizeTextMinSize = 13;
 
             resumeButton = CreateButton(
                 "Resume Button",
                 card.transform,
                 "START / RESUME PRACTICAL",
-                new Vector2(36f, 120f),
-                new Vector2(624f, 174f),
+                new Vector2(36f, 112f),
+                new Vector2(624f, 162f),
                 game.ResumeFromUi,
                 true);
+
+            CreateButton("Pause Experiments Button", card.transform,
+                "EXPERIMENTS", new Vector2(36f, 48f), new Vector2(220f, 98f),
+                ShowExperimentsPanel);
 
             CreateButton(
                 "Settings Button",
                 card.transform,
                 "SETTINGS",
-                new Vector2(36f, 50f),
-                new Vector2(314f, 104f),
+                new Vector2(232f, 48f),
+                new Vector2(416f, 98f),
                 ShowSettingsFromPauseMenu);
 
             CreateButton(
                 "Back To Main Menu Button",
                 card.transform,
                 "BACK TO MAIN MENU",
-                new Vector2(336f, 50f),
-                new Vector2(624f, 104f),
+                new Vector2(428f, 48f),
+                new Vector2(624f, 98f),
                 game.ReturnToMainMenuFromUi);
         }
 
@@ -3133,7 +3192,7 @@ namespace ChemistryLab.Desktop
             transientText.transform.parent.gameObject.SetActive(false);
         }
 
-        private static void MakeScrollable(Text text)
+        private static ScrollRect MakeScrollable(Text text)
         {
             var oldRect = text.rectTransform;
             var viewport = new GameObject(text.name + " Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
@@ -3152,6 +3211,29 @@ namespace ChemistryLab.Desktop
             scroll.viewport = rect; scroll.content = oldRect; scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 35f;
+            var scrollbarObject = new GameObject(text.name + " Scrollbar", typeof(RectTransform), typeof(Image), typeof(Scrollbar));
+            scrollbarObject.transform.SetParent(viewport.transform, false);
+            var scrollbarRect = scrollbarObject.GetComponent<RectTransform>();
+            scrollbarRect.anchorMin = new Vector2(1f, 0f);
+            scrollbarRect.anchorMax = Vector2.one;
+            scrollbarRect.pivot = new Vector2(1f, 1f);
+            scrollbarRect.offsetMin = new Vector2(-5f, 2f);
+            scrollbarRect.offsetMax = new Vector2(-1f, -2f);
+            scrollbarObject.GetComponent<Image>().color = new Color(0.15f, 0.18f, 0.20f, 0.75f);
+            var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image));
+            handle.transform.SetParent(scrollbarObject.transform, false);
+            handle.GetComponent<Image>().color = new Color(0.88f, 0.62f, 0.24f, 0.8f);
+            var scrollbar = scrollbarObject.GetComponent<Scrollbar>();
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scrollbar.handleRect = handle.GetComponent<RectTransform>();
+            scrollbar.targetGraphic = handle.GetComponent<Image>();
+            scroll.verticalScrollbar = scrollbar;
+            return scroll;
+        }
+
+        private static void ResetInspectorScroll(ScrollRect scroll)
+        {
+            if (scroll != null) scroll.verticalNormalizedPosition = 1f;
         }
 
         private static GameObject CreatePanel(
@@ -3277,8 +3359,8 @@ namespace ChemistryLab.Desktop
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Truncate;
             text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = Mathf.Max(10, fontSize - 3);
-            text.resizeTextMaxSize = fontSize;
+            text.resizeTextMinSize = Mathf.Max(13, fontSize - 3);
+            text.resizeTextMaxSize = Mathf.Max(13, fontSize);
             text.supportRichText = true;
             text.raycastTarget = false;
             text.lineSpacing = 1.08f;
