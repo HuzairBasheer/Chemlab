@@ -428,12 +428,14 @@ namespace ChemistryLab.Desktop
         public string QuickChemicalLegend()
         {
             var legend = new StringBuilder(128);
-            var chemicalIds = QuickChemicalIds;
+            var chemicalIds = DesktopLabGame.StudentMode
+                ? ActiveQuickChemicalIds()
+                : QuickChemicalIds;
             for (var slot = 0; slot < chemicalIds.Length; slot++)
             {
                 var chemical = string.IsNullOrEmpty(chemicalIds[slot])
                     ? null : RuntimeChemicalRegistry.GetChemical(chemicalIds[slot]);
-                if (slot > 0) legend.Append(slot % 3 == 0 ? "\n" : "   ");
+                if (slot > 0) legend.Append(slot == 4 ? "\n" : "   ");
                 legend.Append(slot + 1).Append(' ').Append(chemical == null ? "—" : chemical.Formula);
             }
             return legend.ToString();
@@ -453,14 +455,28 @@ namespace ChemistryLab.Desktop
         {
             var ids = (string[])EmptyQuickChemicalIds.Clone();
             var stock = ExperimentGuides.Selected == null ? null : ExperimentGuides.Selected.stock;
-            if (stock == null) return ids;
             var slot = 0;
-            for (var formulaIndex = 0; formulaIndex < stock.Length && slot < ids.Length; formulaIndex++)
+            if (stock != null)
             {
-                var chemical = RuntimeChemicalRegistry.FindByFormula(stock[formulaIndex]);
-                if (chemical != null) ids[slot++] = chemical.Id;
+                for (var formulaIndex = 0; formulaIndex < stock.Length && slot < ids.Length; formulaIndex++)
+                {
+                    var chemical = RuntimeChemicalRegistry.FindByFormula(stock[formulaIndex]);
+                    if (chemical != null && !ContainsQuickChemical(ids, chemical.Id)) ids[slot++] = chemical.Id;
+                }
             }
-            return slot == 0 ? EmptyQuickChemicalIds : ids;
+
+            for (var index = 0; index < QuickChemicalIds.Length && slot < ids.Length; index++)
+            {
+                if (!ContainsQuickChemical(ids, QuickChemicalIds[index])) ids[slot++] = QuickChemicalIds[index];
+            }
+            return slot == 0 ? QuickChemicalIds : ids;
+        }
+
+        private static bool ContainsQuickChemical(string[] ids, string chemicalId)
+        {
+            for (var index = 0; index < ids.Length; index++)
+                if (ids[index] == chemicalId) return true;
+            return false;
         }
 
         public string MissingExperimentStockFormulas()

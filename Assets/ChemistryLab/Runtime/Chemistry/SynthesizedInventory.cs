@@ -189,15 +189,15 @@ namespace ChemistryLab.Desktop
                 .Replace("₇", "7")
                 .Replace("₈", "8")
                 .Replace("₉", "9")
-                .Replace("(AQ)", string.Empty)
-                .Replace("(S)", string.Empty)
-                .Replace("(L)", string.Empty)
-                .Replace("(G)", string.Empty)
                 .Replace("↑", string.Empty)
                 .Replace("↓", string.Empty)
                 .Replace(" ", string.Empty)
                 .Trim()
-                .ToUpperInvariant();
+                .ToUpperInvariant()
+                .Replace("(AQ)", string.Empty)
+                .Replace("(S)", string.Empty)
+                .Replace("(L)", string.Empty)
+                .Replace("(G)", string.Empty);
         }
 
         private static ChemicalDefinition CreateFromBatch(SynthesizedBatch batch)
