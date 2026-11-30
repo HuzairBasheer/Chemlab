@@ -1234,6 +1234,12 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
+            if (hud.ExperimentsVisible)
+            {
+                hud.CloseExperimentsPanel();
+                return;
+            }
+
             if (hud.SettingsVisible)
             {
                 hud.ReturnFromSettings();

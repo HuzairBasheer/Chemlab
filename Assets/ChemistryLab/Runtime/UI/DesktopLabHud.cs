@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
@@ -55,6 +56,13 @@ namespace ChemistryLab.Desktop
         private GameObject titrationResultPanel;
         private GameObject debugPanel;
         private GameObject missionBoard;
+        private GameObject experimentsPanel;
+        private ScrollRect experimentListScroll;
+        private Text experimentGuideText;
+        private Button experimentSelectButton;
+        private Button experimentCloseButton;
+        private Button mainMenuExperimentsButton;
+        private readonly List<Button> experimentEntryButtons = new List<Button>();
         private static Sprite roundedSprite;
         private static Sprite roundedBorderSprite;
         private string missionTitle = string.Empty;
@@ -71,6 +79,9 @@ namespace ChemistryLab.Desktop
         private TitrationSession displayedTitrationSession;
         private double displayedTitrationPH = 7d;
         private bool settingsReturnToMainMenu;
+        private bool experimentPreviousCursorLocked;
+        private GameObject experimentPreviousSelection;
+        private int highlightedExperimentIndex;
         private GameObject touchControlsRoot;
         private bool touchControlsEnabled;
         public bool TouchControlsEnabled { get { return touchControlsEnabled; } }
@@ -175,6 +186,11 @@ namespace ChemistryLab.Desktop
             get { return pauseOverlay != null && pauseOverlay.activeSelf; }
         }
 
+        public bool ExperimentsVisible
+        {
+            get { return experimentsPanel != null && experimentsPanel.activeSelf; }
+        }
+
         public bool PointerInputReady
         {
             get
@@ -198,15 +214,19 @@ namespace ChemistryLab.Desktop
                     && debugPanel != null
                     && resumeButton != null
                     && mainMenuStartButton != null
+                    && mainMenuExperimentsButton != null
                     && settingsBackButton != null
                     && (DesktopLabGame.StudentMode || playerSafetyText != null)
                     && missionBoard != null
                     && missionBoardText != null
+                    && experimentsPanel != null
+                    && experimentSelectButton != null
+                    && experimentCloseButton != null
                     && quickSelectionText != null
                     && reactionOverlay != null
                     && LanguageUiReady
                     && PauseButtonCount == 3
-                    && MenuButtonCount == 11
+                    && MenuButtonCount == 12
                     && PointerInputReady;
             }
         }
@@ -383,21 +403,55 @@ namespace ChemistryLab.Desktop
         {
             missionTitle = title;
             missionCompleted = completed;
-            if (missionText == null)
-            {
-                return;
-            }
-
-            missionText.text = completed
-                ? LabLocalization.Text("MISSION COMPLETE\n", "MISSION COMPLETE\n") + title
-                : LabLocalization.Text("PINNED MISSION\n", "PINNED MISSION\n") + title;
-            missionText.color = completed ? LabTheme.UiSuccess : LabTheme.UiText;
-            missionText.transform.parent.gameObject.SetActive(!DesktopLabGame.StudentMode || displayedTitrationSession != null);
+            RefreshPinnedMission();
             RefreshMissionBoard();
+        }
+
+        private void RefreshPinnedMission()
+        {
+            if (missionText == null) return;
+            if (displayedTitrationSession != null)
+            {
+                missionText.text = missionCompleted
+                    ? LabLocalization.Text("MISSION COMPLETE\n", "MISSION COMPLETE\n") + missionTitle
+                    : LabLocalization.Text("PINNED MISSION\n", "PINNED MISSION\n") + missionTitle;
+                missionText.color = missionCompleted ? LabTheme.UiSuccess : LabTheme.UiText;
+            }
+            else
+            {
+                var guide = ExperimentGuides.Selected;
+                if (guide == null)
+                {
+                    missionText.text = LabLocalization.Text(
+                        "PINNED EXPERIMENT\nPress Tab to choose an experiment",
+                        "PINNED EXPERIMENT\nPress Tab to choose an experiment");
+                }
+                else
+                {
+                    var pinnedText = (guide.title ?? string.Empty) + "\n" + (guide.aim ?? string.Empty);
+                    if (string.Equals(guide.mode, "guided", StringComparison.OrdinalIgnoreCase))
+                    {
+                        pinnedText += LabLocalization.Text(
+                            "\n\nGuided only: read the procedure (Tab)",
+                            "\n\nGuided only: read the procedure (Tab)");
+                    }
+                    missionText.text = LabLocalization.Text("PINNED EXPERIMENT\n", "PINNED EXPERIMENT\n")
+                        + pinnedText;
+                    missionText.color = LabTheme.UiText;
+                }
+            }
+            missionText.transform.parent.gameObject.SetActive(true);
         }
 
         public void ToggleMissionBoard()
         {
+            if (DesktopLabGame.StudentMode)
+            {
+                if (ExperimentsVisible) CloseExperimentsPanel();
+                else ShowExperimentsPanel();
+                return;
+            }
+
             if (missionBoard != null)
             {
                 missionBoard.SetActive(!missionBoard.activeSelf);
@@ -405,6 +459,129 @@ namespace ChemistryLab.Desktop
                 {
                     game.AudioSystem.PlayUiClick();
                 }
+            }
+        }
+
+        public void ShowExperimentsPanel()
+        {
+            if (experimentsPanel == null) return;
+            experimentPreviousCursorLocked = Cursor.lockState == CursorLockMode.Locked;
+            var eventSystem = EventSystem.current;
+            experimentPreviousSelection = eventSystem == null ? null : eventSystem.currentSelectedGameObject;
+            experimentsPanel.SetActive(true);
+
+            var guides = ExperimentGuides.All;
+            highlightedExperimentIndex = 0;
+            if (ExperimentGuides.Selected != null)
+            {
+                for (var index = 0; index < guides.Length; index++)
+                {
+                    if (guides[index] == ExperimentGuides.Selected
+                        || string.Equals(guides[index].id, ExperimentGuides.Selected.id, StringComparison.Ordinal))
+                    {
+                        highlightedExperimentIndex = index;
+                        break;
+                    }
+                }
+            }
+
+            if (experimentEntryButtons.Count > 0)
+            {
+                HighlightExperiment(highlightedExperimentIndex);
+            }
+            else if (experimentGuideText != null)
+            {
+                experimentGuideText.text = LabLocalization.Text(
+                    "No experiment guides are available.", "No experiment guides are available.");
+            }
+
+            if (game != null && game.Player != null)
+            {
+                game.Player.SetCursorLocked(false);
+            }
+            if (EventSystem.current != null && experimentEntryButtons.Count > 0)
+            {
+                EventSystem.current.SetSelectedGameObject(experimentEntryButtons[highlightedExperimentIndex].gameObject);
+            }
+        }
+
+        public void CloseExperimentsPanel()
+        {
+            if (!ExperimentsVisible) return;
+            experimentsPanel.SetActive(false);
+            if (game != null && game.Player != null)
+            {
+                game.Player.SetCursorLocked(experimentPreviousCursorLocked);
+            }
+            if (EventSystem.current != null)
+            {
+                if (experimentPreviousSelection != null && experimentPreviousSelection.activeInHierarchy)
+                {
+                    EventSystem.current.SetSelectedGameObject(experimentPreviousSelection);
+                }
+                else
+                {
+                    EventSystem.current.SetSelectedGameObject(null);
+                }
+            }
+            experimentPreviousSelection = null;
+        }
+
+        private void HighlightExperiment(int index)
+        {
+            var guides = ExperimentGuides.All;
+            if (index < 0 || index >= guides.Length) return;
+            highlightedExperimentIndex = index;
+            for (var entryIndex = 0; entryIndex < experimentEntryButtons.Count; entryIndex++)
+            {
+                var button = experimentEntryButtons[entryIndex];
+                var image = button.GetComponent<Image>();
+                image.color = entryIndex == index ? LabTheme.UiButtonPrimary : LabTheme.UiButton;
+            }
+
+            RefreshExperimentGuide(guides[index]);
+            if (experimentListScroll != null && guides.Length > 1)
+            {
+                experimentListScroll.verticalNormalizedPosition = 1f - index / (float)(guides.Length - 1);
+            }
+            if (EventSystem.current != null && index < experimentEntryButtons.Count)
+            {
+                EventSystem.current.SetSelectedGameObject(experimentEntryButtons[index].gameObject);
+            }
+        }
+
+        private void SelectHighlightedExperiment()
+        {
+            var guides = ExperimentGuides.All;
+            if (highlightedExperimentIndex < 0 || highlightedExperimentIndex >= guides.Length) return;
+            ExperimentGuides.Selected = guides[highlightedExperimentIndex];
+            RefreshPinnedMission();
+            if (game != null && game.AudioSystem != null)
+            {
+                game.AudioSystem.PlayUiClick();
+            }
+            CloseExperimentsPanel();
+        }
+
+        private void Update()
+        {
+            if (!ExperimentsVisible) return;
+            if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Q))
+            {
+                CloseExperimentsPanel();
+                return;
+            }
+            if (Input.GetKeyDown(KeyCode.UpArrow))
+            {
+                HighlightExperiment(highlightedExperimentIndex - 1);
+            }
+            else if (Input.GetKeyDown(KeyCode.DownArrow))
+            {
+                HighlightExperiment(highlightedExperimentIndex + 1);
+            }
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+            {
+                SelectHighlightedExperiment();
             }
         }
 
@@ -455,10 +632,7 @@ namespace ChemistryLab.Desktop
             var updateLabels = displayedTitrationSession != session || refreshLabels;
             displayedTitrationSession = session;
             displayedTitrationPH = pH;
-            if (missionText != null)
-            {
-                missionText.transform.parent.gameObject.SetActive(!DesktopLabGame.StudentMode || session != null);
-            }
+            RefreshPinnedMission();
             if (updateLabels)
             {
                 SetButtonLabel("Touch Collect Button",
@@ -965,6 +1139,7 @@ namespace ChemistryLab.Desktop
             SetButtonLabel("Settings Button", "SETTINGS", "SETTINGS");
             SetButtonLabel("Back To Main Menu Button", "BACK TO MAIN MENU", "BACK TO MAIN MENU");
             SetButtonLabel("Start Game Button", "START / CONTINUE", "START / CONTINUE");
+            SetButtonLabel("Main Menu Experiments Button", "EXPERIMENTS", "EXPERIMENTS");
             SetButtonLabel("Main Menu Settings Button", "SETTINGS", "SETTINGS");
             SetButtonLabel("Main Menu Quit Button", "QUIT TO DESKTOP", "QUIT TO DESKTOP");
             SetButtonLabel("Settings Back Button", "BACK", "BACK");
@@ -1207,7 +1382,7 @@ namespace ChemistryLab.Desktop
                 new Vector2(0f, 1f),
                 new Vector2(0f, 1f),
                 new Vector2(0f, 1f),
-                new Vector2(20f, -166f),
+                new Vector2(20f, -242f),
                 new Vector2(410f, -90f),
                 LabTheme.WithAlpha(LabTheme.UiCard, 0.82f));
             AddOutline(missionPanel, LabTheme.WithAlpha(LabTheme.UiBorderGlow, 0.30f), new Vector2(1f, -1f));
@@ -1217,7 +1392,7 @@ namespace ChemistryLab.Desktop
                 missionPanel.transform,
                 "PINNED MISSION\nCreate blue Cu(OH)₂ precipitate",
                 bodyFont,
-                15,
+                13,
                 FontStyle.Bold,
                 LabTheme.UiText,
                 TextAnchor.MiddleLeft,
@@ -1294,6 +1469,7 @@ namespace ChemistryLab.Desktop
             CreateMainMenuOverlay(canvasObject.transform);
             CreatePauseOverlay(canvasObject.transform);
             CreateSettingsOverlay(canvasObject.transform);
+            CreateExperimentsPanel(canvasObject.transform);
         }
 
         private void CreateReactionPresentation(Transform parent)
@@ -1525,6 +1701,163 @@ namespace ChemistryLab.Desktop
                 TextAnchor.UpperLeft, Vector2.zero, Vector2.one,
                 new Vector2(24f, 20f), new Vector2(-24f, -20f));
             missionBoard.SetActive(false);
+        }
+
+        private void CreateExperimentsPanel(Transform parent)
+        {
+            experimentsPanel = CreatePanel("Experiments Overlay", parent,
+                Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero,
+                new Color(0.04f, 0.05f, 0.07f, .90f));
+            experimentsPanel.GetComponent<Image>().raycastTarget = true;
+            var card = CreatePanel("Experiments Card", experimentsPanel.transform,
+                new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(.5f, .5f),
+                new Vector2(-590f, -340f), new Vector2(590f, 340f),
+                LabTheme.WithAlpha(LabTheme.UiCard, .98f));
+            AddOutline(card, LabTheme.WithAlpha(Color.white, .14f), new Vector2(1f, -1f));
+            CreateText("Experiments Title", card.transform,
+                LabLocalization.Text("EXPERIMENTS", "EXPERIMENTS"), displayFont, 28,
+                FontStyle.Bold, LabTheme.UiText, TextAnchor.UpperLeft,
+                Vector2.zero, Vector2.one, new Vector2(28f, 640f), new Vector2(-28f, -22f));
+            CreateText("Experiments List Header", card.transform,
+                LabLocalization.Text("ALL EXPERIMENTS · ↑/↓ BROWSE · ENTER SELECT", "ALL EXPERIMENTS · ↑/↓ BROWSE · ENTER SELECT"),
+                bodyFont, 12, FontStyle.Bold, LabTheme.UiAccent, TextAnchor.MiddleLeft,
+                Vector2.zero, Vector2.one, new Vector2(24f, 610f), new Vector2(-776f, -50f));
+            CreateText("Experiment Guide Header", card.transform,
+                LabLocalization.Text("GUIDE", "GUIDE"), bodyFont, 12, FontStyle.Bold,
+                LabTheme.UiAccent, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one,
+                new Vector2(420f, 610f), new Vector2(-24f, -50f));
+
+            var listViewport = CreatePanel("Experiment List Viewport", card.transform,
+                Vector2.zero, Vector2.one, new Vector2(.5f, .5f),
+                new Vector2(24f, 82f), new Vector2(-776f, -78f),
+                LabTheme.WithAlpha(LabTheme.UiCardHeader, .78f));
+            listViewport.GetComponent<Image>().raycastTarget = true;
+            listViewport.AddComponent<RectMask2D>();
+            experimentListScroll = listViewport.AddComponent<ScrollRect>();
+            experimentListScroll.viewport = listViewport.GetComponent<RectTransform>();
+            experimentListScroll.horizontal = false;
+            experimentListScroll.vertical = true;
+            experimentListScroll.movementType = ScrollRect.MovementType.Clamped;
+            experimentListScroll.scrollSensitivity = 34f;
+
+            var contentObject = new GameObject("Experiment List Content", typeof(RectTransform));
+            contentObject.transform.SetParent(listViewport.transform, false);
+            var contentRect = contentObject.GetComponent<RectTransform>();
+            contentRect.anchorMin = new Vector2(0f, 1f);
+            contentRect.anchorMax = new Vector2(1f, 1f);
+            contentRect.pivot = new Vector2(.5f, 1f);
+            contentRect.anchoredPosition = Vector2.zero;
+            var guides = ExperimentGuides.All;
+            const float rowHeight = 56f;
+            const float rowSpacing = 5f;
+            var contentHeight = Mathf.Max(8f, 8f + guides.Length * (rowHeight + rowSpacing));
+            contentRect.sizeDelta = new Vector2(0f, contentHeight);
+            experimentListScroll.content = contentRect;
+
+            for (var index = 0; index < guides.Length; index++)
+            {
+                var guideIndex = index;
+                var guide = guides[index];
+                var entry = CreateButton("Experiment Entry " + guide.id, contentObject.transform,
+                    guide.number + ". " + guide.title,
+                    Vector2.zero, Vector2.zero, () => HighlightExperiment(guideIndex));
+                var entryRect = entry.GetComponent<RectTransform>();
+                var rowTop = 6f + index * (rowHeight + rowSpacing);
+                entryRect.anchorMin = new Vector2(0f, 1f);
+                entryRect.anchorMax = new Vector2(1f, 1f);
+                entryRect.pivot = new Vector2(.5f, 1f);
+                entryRect.offsetMin = new Vector2(6f, -rowTop - rowHeight);
+                entryRect.offsetMax = new Vector2(-6f, -rowTop);
+
+                var entryLabel = entry.GetComponentInChildren<Text>();
+                entryLabel.rectTransform.offsetMin = new Vector2(8f, 2f);
+                entryLabel.rectTransform.offsetMax = new Vector2(-104f, -2f);
+                entryLabel.fontSize = 13;
+                entryLabel.resizeTextMinSize = 10;
+                entryLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+
+                var mode = string.Equals(guide.mode, "simulated", StringComparison.OrdinalIgnoreCase)
+                    ? "SIMULATED" : "GUIDED";
+                var badge = CreatePanel("Experiment Mode Badge", entry.transform,
+                    new Vector2(1f, .5f), new Vector2(1f, .5f), new Vector2(1f, .5f),
+                    new Vector2(-100f, -13f), new Vector2(-6f, 13f),
+                    LabTheme.WithAlpha(LabTheme.UiAccent, .22f));
+                CreateText("Experiment Mode Label", badge.transform, mode, monoFont, 9,
+                    FontStyle.Bold, LabTheme.UiEquation, TextAnchor.MiddleCenter,
+                    Vector2.zero, Vector2.one, new Vector2(2f, 0f), new Vector2(-2f, 0f));
+                experimentEntryButtons.Add(entry);
+            }
+
+            var guidePanel = CreatePanel("Experiment Guide Panel", card.transform,
+                Vector2.zero, Vector2.one, new Vector2(.5f, .5f),
+                new Vector2(420f, 82f), new Vector2(-24f, -78f),
+                LabTheme.WithAlpha(LabTheme.UiCardHeader, .78f));
+            AddOutline(guidePanel, LabTheme.WithAlpha(LabTheme.UiBorderGlow, .25f), new Vector2(1f, -1f));
+            experimentGuideText = CreateText("Experiment Guide Text", guidePanel.transform,
+                string.Empty, bodyFont, 14, FontStyle.Normal, LabTheme.UiText,
+                TextAnchor.UpperLeft, Vector2.zero, Vector2.one,
+                new Vector2(14f, 14f), new Vector2(-14f, -14f));
+            MakeScrollable(experimentGuideText);
+            var guideViewport = experimentGuideText.transform.parent.GetComponent<Image>();
+            if (guideViewport != null) guideViewport.raycastTarget = true;
+
+            experimentSelectButton = CreateButton("Select Experiment Button", card.transform,
+                LabLocalization.Text("SELECT", "SELECT"), new Vector2(816f, 22f),
+                new Vector2(974f, 68f), SelectHighlightedExperiment, true);
+            experimentCloseButton = CreateButton("Close Experiments Button", card.transform,
+                LabLocalization.Text("CLOSE", "CLOSE"), new Vector2(988f, 22f),
+                new Vector2(1128f, 68f), CloseExperimentsPanel);
+            experimentSelectButton.interactable = guides.Length > 0;
+            experimentsPanel.SetActive(false);
+            if (guides.Length == 0)
+            {
+                experimentGuideText.text = LabLocalization.Text(
+                    "No experiment guides are available.", "No experiment guides are available.");
+            }
+        }
+
+        private void RefreshExperimentGuide(ExperimentGuide guide)
+        {
+            if (experimentGuideText == null || guide == null) return;
+            var builder = new StringBuilder();
+            builder.Append(guide.title).Append("\n")
+                .Append(string.Equals(guide.mode, "simulated", StringComparison.OrdinalIgnoreCase)
+                    ? LabLocalization.Text("SIMULATED", "SIMULATED")
+                    : LabLocalization.Text("GUIDED", "GUIDED"))
+                .Append("\n\n")
+                .Append(LabLocalization.Text("AIM\n", "AIM\n"))
+                .Append(guide.aim).Append("\n\n")
+                .Append(LabLocalization.Text("THEORY\n", "THEORY\n"))
+                .Append(guide.theory).Append("\n\n");
+            AppendGuideItems(builder, "APPARATUS", guide.apparatus);
+            AppendGuideItems(builder, "CHEMICALS", guide.chemicals);
+            builder.Append(LabLocalization.Text("PROCEDURE\n", "PROCEDURE\n"));
+            if (guide.procedure != null)
+            {
+                for (var index = 0; index < guide.procedure.Length; index++)
+                {
+                    builder.Append(index + 1).Append(". ").AppendLine(guide.procedure[index]);
+                }
+            }
+            builder.Append("\n").Append(LabLocalization.Text("OBSERVATION\n", "OBSERVATION\n"))
+                .Append(guide.observation).Append("\n\n")
+                .Append(LabLocalization.Text("CALCULATION\n", "CALCULATION\n"))
+                .Append(guide.calculation);
+            experimentGuideText.text = builder.ToString();
+            Canvas.ForceUpdateCanvases();
+        }
+
+        private static void AppendGuideItems(StringBuilder builder, string heading, string[] items)
+        {
+            builder.Append(LabLocalization.Text(heading + "\n", heading + "\n"));
+            if (items != null)
+            {
+                for (var index = 0; index < items.Length; index++)
+                {
+                    builder.Append("• ").AppendLine(items[index]);
+                }
+            }
+            builder.AppendLine();
         }
 
         private void CreateDebugPanel(Transform parent)
@@ -2247,9 +2580,17 @@ namespace ChemistryLab.Desktop
                 card.transform,
                 "START / CONTINUE",
                 new Vector2(36f, 120f),
-                new Vector2(624f, 174f),
+                new Vector2(376f, 174f),
                 game.ResumeFromUi,
                 true);
+
+            mainMenuExperimentsButton = CreateButton(
+                "Main Menu Experiments Button",
+                card.transform,
+                "EXPERIMENTS",
+                new Vector2(390f, 120f),
+                new Vector2(624f, 174f),
+                ShowExperimentsPanel);
 
             CreateButton(
                 "Main Menu Settings Button",
@@ -2376,6 +2717,7 @@ namespace ChemistryLab.Desktop
 
         private void SetMenuState(bool mainMenu, bool pause, bool settings)
         {
+            if (ExperimentsVisible) CloseExperimentsPanel();
             var inMenu = mainMenu || pause || settings;
             if (touchControlsRoot != null)
             {

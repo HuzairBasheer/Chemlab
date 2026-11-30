@@ -519,7 +519,8 @@ namespace ChemistryLab.Desktop
         public bool CanUseGameplayActions
         {
             get { return game != null && !paused && !cinematic && !game.ReactionCameraActive
-                && (game.Hud == null || (!game.Hud.MainMenuVisible && !game.Hud.PauseMenuVisible && !game.Hud.SettingsVisible)); }
+                && (game.Hud == null || (!game.Hud.MainMenuVisible && !game.Hud.PauseMenuVisible
+                    && !game.Hud.SettingsVisible && !game.Hud.ExperimentsVisible)); }
         }
 
         public void DispatchInteract()
@@ -785,7 +786,8 @@ namespace ChemistryLab.Desktop
             }
 
             // Gated strictly when paused or when menus are active!
-            if (paused || (game.Hud != null && (game.Hud.MainMenuVisible || game.Hud.SettingsVisible || game.Hud.PauseMenuVisible)))
+            if (paused || (game.Hud != null && (game.Hud.MainMenuVisible || game.Hud.SettingsVisible
+                || game.Hud.PauseMenuVisible || game.Hud.ExperimentsVisible)))
             {
                 if (moveTouchZone != null) moveTouchZone.ResetPointer();
                 if (lookTouchZone != null) lookTouchZone.ResetPointer();
