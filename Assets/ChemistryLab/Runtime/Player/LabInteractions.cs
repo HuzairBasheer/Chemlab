@@ -893,12 +893,16 @@ namespace ChemistryLab.Desktop
 
             if (Input.GetKeyDown(KeyCode.LeftBracket))
             {
-                DispatchAmount(-1f);
+                if (DesktopLabGame.StudentMode && game != null)
+                    game.SetDilutionVolumeStep(-1);
+                else DispatchAmount(-1f);
             }
 
             if (Input.GetKeyDown(KeyCode.RightBracket))
             {
-                DispatchAmount(1f);
+                if (DesktopLabGame.StudentMode && game != null)
+                    game.SetDilutionVolumeStep(1);
+                else DispatchAmount(1f);
             }
 
             if (Input.GetKeyDown(KeyCode.PageUp))

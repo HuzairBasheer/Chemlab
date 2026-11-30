@@ -14,6 +14,7 @@ namespace ChemistryLab.Desktop
             "sulfuric-acid", "sodium-carbonate", "calcium-carbonate",
             "silver-nitrate", "zinc"
         };
+        private static readonly string[] EmptyQuickChemicalIds = new string[9];
         private const float BaselineTemperatureC = 24f;
         public static bool StudentMode = true;
         private const string MissionReactionId = "copper-hydroxide";
@@ -52,6 +53,7 @@ namespace ChemistryLab.Desktop
         private string selectedBatchId;
         private SynthesizedInventory synthesizedInventory;
         private float selectedAmountGrams = 10f;
+        private double selectedDilutionMillilitres = 50d;
         private LabStation currentZone = LabStation.Workbench;
         private LabStation currentVesselStation = LabStation.Workbench;
         private ReactionOutcome currentOutcome;
@@ -136,6 +138,11 @@ namespace ChemistryLab.Desktop
         public int StarterChemicalCount
         {
             get { return starterChemicalCount; }
+        }
+
+        public double SelectedDilutionMillilitres
+        {
+            get { return selectedDilutionMillilitres; }
         }
 
         public bool ReactionCameraActive
@@ -402,8 +409,11 @@ namespace ChemistryLab.Desktop
 
         public void SelectQuickChemical(int slot)
         {
-            if (slot < 0 || slot >= QuickChemicalIds.Length) return;
-            SelectChemical(QuickChemicalIds[slot]);
+            var chemicalIds = DesktopLabGame.StudentMode
+                ? ActiveQuickChemicalIds()
+                : QuickChemicalIds;
+            if (slot < 0 || slot >= chemicalIds.Length || string.IsNullOrEmpty(chemicalIds[slot])) return;
+            SelectChemical(chemicalIds[slot]);
             if (selectedChemical != null && hud != null)
             {
                 hud.SetQuickSelection(slot, selectedChemical.Formula);
@@ -418,14 +428,52 @@ namespace ChemistryLab.Desktop
         public string QuickChemicalLegend()
         {
             var legend = new StringBuilder(128);
-            for (var slot = 0; slot < QuickChemicalIds.Length; slot++)
+            var chemicalIds = QuickChemicalIds;
+            for (var slot = 0; slot < chemicalIds.Length; slot++)
             {
-                var chemical = RuntimeChemicalRegistry.GetChemical(QuickChemicalIds[slot]);
-                if (chemical == null) continue;
+                var chemical = string.IsNullOrEmpty(chemicalIds[slot])
+                    ? null : RuntimeChemicalRegistry.GetChemical(chemicalIds[slot]);
                 if (slot > 0) legend.Append(slot % 3 == 0 ? "\n" : "   ");
-                legend.Append(slot + 1).Append(' ').Append(chemical.Formula);
+                legend.Append(slot + 1).Append(' ').Append(chemical == null ? "—" : chemical.Formula);
             }
             return legend.ToString();
+        }
+
+        public string SetDilutionVolumeStep(int direction)
+        {
+            var values = new[] { 10d, 25d, 50d, 100d };
+            var current = Array.IndexOf(values, selectedDilutionMillilitres);
+            current = (current + (direction < 0 ? values.Length - 1 : 1)) % values.Length;
+            selectedDilutionMillilitres = values[current];
+            if (hud != null) hud.SetDilutionVolume(selectedDilutionMillilitres);
+            return selectedDilutionMillilitres.ToString("0");
+        }
+
+        private static string[] ActiveQuickChemicalIds()
+        {
+            var ids = (string[])EmptyQuickChemicalIds.Clone();
+            var stock = ExperimentGuides.Selected == null ? null : ExperimentGuides.Selected.stock;
+            if (stock == null) return ids;
+            var slot = 0;
+            for (var formulaIndex = 0; formulaIndex < stock.Length && slot < ids.Length; formulaIndex++)
+            {
+                var chemical = RuntimeChemicalRegistry.FindByFormula(stock[formulaIndex]);
+                if (chemical != null) ids[slot++] = chemical.Id;
+            }
+            return ids;
+        }
+
+        public string MissingExperimentStockFormulas()
+        {
+            var missing = new List<string>();
+            var stock = ExperimentGuides.Selected == null ? null : ExperimentGuides.Selected.stock;
+            if (stock == null) return string.Empty;
+            for (var index = 0; index < stock.Length; index++)
+            {
+                if (RuntimeChemicalRegistry.FindByFormula(stock[index]) == null)
+                    missing.Add(stock[index]);
+            }
+            return string.Join(", ", missing.ToArray());
         }
 
         public void ClearSelectedChemical()
@@ -841,8 +889,9 @@ namespace ChemistryLab.Desktop
             AdjustVesselTemperature(deltaC);
         }
 
-        public void DiluteCurrentVessel(double addedMillilitres = 50d)
+        public void DiluteCurrentVessel(double addedMillilitres = -1d)
         {
+            if (addedMillilitres < 0d) addedMillilitres = selectedDilutionMillilitres;
             if (!EnsureVesselAcceptsChanges(currentVesselStation))
             {
                 return;

@@ -555,6 +555,8 @@ namespace ChemistryLab.Desktop
             var guides = ExperimentGuides.All;
             if (highlightedExperimentIndex < 0 || highlightedExperimentIndex >= guides.Length) return;
             ExperimentGuides.Selected = guides[highlightedExperimentIndex];
+            if (DesktopLabGame.StudentMode && game != null)
+                SetQuickSelectionLegend(game.QuickChemicalLegend());
             RefreshPinnedMission();
             if (game != null && game.AudioSystem != null)
             {
@@ -589,6 +591,31 @@ namespace ChemistryLab.Desktop
         {
             if (quickSelectionText != null)
                 quickSelectionText.text = (slot + 1) + "  " + formula;
+        }
+
+        public void SetQuickSelectionLegend(string legend)
+        {
+            if (quickSelectionText != null) quickSelectionText.text = legend;
+            if (secondaryControlsText != null && DesktopLabGame.StudentMode)
+            {
+                var missing = game == null ? string.Empty : game.MissingExperimentStockFormulas();
+                secondaryControlsText.text = "1–9  " + legend
+                    + (string.IsNullOrEmpty(missing) ? string.Empty : " · NOT FOUND: " + missing);
+            }
+        }
+
+        public void RefreshQuickSelectionLegend()
+        {
+            if (DesktopLabGame.StudentMode && game != null)
+                SetQuickSelectionLegend(game.QuickChemicalLegend());
+        }
+
+        public void SetDilutionVolume(double millilitres)
+        {
+            var label = "DILUTE " + millilitres.ToString("0") + " mL";
+            SetButtonLabel("Inspector Dilute Button", label, label);
+            SetButtonLabel("Touch Dilute Button", "F8 · " + label, "F8 · " + label);
+            if (secondaryControlsText != null) UpdateSecondaryControls();
         }
 
         private void RefreshMissionBoard()
@@ -728,6 +755,7 @@ namespace ChemistryLab.Desktop
                 quickSelectionText.text = chemical == null
                     ? LabLocalization.Text("1–9  SELECT SAMPLE", "1–9  SELECT SAMPLE")
                     : chemical.Formula;
+            if (DesktopLabGame.StudentMode) RefreshQuickSelectionLegend();
             if (selectedFormulaText == null)
             {
                 return;
@@ -1687,6 +1715,26 @@ namespace ChemistryLab.Desktop
                     "V INSPECT   BACKSPACE PUT AWAY   PG↑/↓ HEAT   C COLLECT   ESC PAUSE");
             }
             secondaryControlsText.fontSize = vesselAimed ? 12 : 14;
+            if (vesselAimed && DesktopLabGame.StudentMode && game != null)
+            {
+                secondaryControlsText.text += " · F8 " + game.SelectedDilutionMillilitres.ToString("0") + " mL [ / ]";
+                if (ExperimentGuides.Selected != null && ExperimentGuides.Selected.stock != null)
+                {
+                    var stock = new StringBuilder(" · 1–9 ");
+                    var slot = 0;
+                    for (var index = 0; index < ExperimentGuides.Selected.stock.Length && slot < 9; index++)
+                    {
+                        var chemical = RuntimeChemicalRegistry.FindByFormula(ExperimentGuides.Selected.stock[index]);
+                        if (chemical == null) continue;
+                        if (slot > 0) stock.Append("  ");
+                        stock.Append(slot + 1).Append(' ').Append(chemical.Formula);
+                        slot++;
+                    }
+                    var missing = game.MissingExperimentStockFormulas();
+                    if (!string.IsNullOrEmpty(missing)) stock.Append(" · NOT FOUND: ").Append(missing);
+                    secondaryControlsText.text += stock.ToString();
+                }
+            }
         }
 
         private void CreateMissionBoard(Transform parent)

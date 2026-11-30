@@ -14,6 +14,7 @@ namespace ChemistryLab.Desktop
         public string theory;
         public string[] apparatus;
         public string[] chemicals;
+        public string[] stock;
         public string[] procedure;
         public string observation;
         public string calculation;
