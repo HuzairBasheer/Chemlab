@@ -59,6 +59,7 @@ namespace ChemistryLab.Desktop
         private ReactionOutcome currentOutcome;
         private TitrationSession titrationSession;
         private ConductometricSession conductometricSession;
+        private int nextConductometricAutoRecordMl = 1;
         private LabStation titrationStation;
         private GameObject titrationBurette;
         private Transform titrationBuretteLiquid;
@@ -1000,6 +1001,7 @@ namespace ChemistryLab.Desktop
                 analyteMolarity * analyteVolumeLitres * analyte.MolarMass));
             if (conductometric)
             {
+                nextConductometricAutoRecordMl = 1;
                 conductometricSession = new ConductometricSession(new ConductometricModel(
                     weakAcid, analyteMolarity, 20d, 80d, .100d, 1d));
             }
@@ -1132,7 +1134,14 @@ namespace ChemistryLab.Desktop
             }
             RefreshOutcome(titrationStation, true);
             RefreshVesselVisual(titrationStation);
-            hud.SetConductometricDisplay(conductometricSession);
+            var recorded = false;
+            while (conductometricSession.DispensedMl >= nextConductometricAutoRecordMl)
+            {
+                conductometricSession.RecordReading();
+                nextConductometricAutoRecordMl++;
+                recorded = true;
+            }
+            hud.SetConductometricDisplay(conductometricSession, recorded);
         }
 
         public void RecordConductometricReading()
@@ -1269,6 +1278,7 @@ namespace ChemistryLab.Desktop
             var previousStation = titrationStation;
             titrationSession = null;
             conductometricSession = null;
+            nextConductometricAutoRecordMl = 1;
             if (titrationBurette != null)
             {
                 titrationBurette.SetActive(false);

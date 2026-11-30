@@ -782,7 +782,9 @@ namespace ChemistryLab.Desktop
             {
                 if (moveTouchZone != null) moveTouchZone.ResetPointer();
                 if (lookTouchZone != null) lookTouchZone.ResetPointer();
-                if (game.Hud != null && game.Hud.InspectorVisible) game.ToggleInspector(false);
+                if (game.Hud != null && game.Hud.ConductometricGraphVisible)
+                    game.Hud.ToggleConductometricGraph();
+                else if (game.Hud != null && game.Hud.InspectorVisible) game.ToggleInspector(false);
                 else game.HandleEscape();
                 return;
             }
@@ -799,6 +801,7 @@ namespace ChemistryLab.Desktop
             }
 
             var inspectorFocused = game.Hud != null && game.Hud.InspectorVisible;
+            var graphFocused = game.Hud != null && game.Hud.ConductometricGraphVisible;
             if (inspectorFocused)
             {
                 if (Input.GetKeyDown(KeyCode.UpArrow)) game.Hud.ScrollInspector(1f);
@@ -852,20 +855,22 @@ namespace ChemistryLab.Desktop
                 && game.IsTitrationActive(aimedVessel.Station))
             {
                 titrantKeyHeldSeconds += Time.deltaTime;
+                var titrantMultiplier = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 5d : 1d;
                 if (!titrantHoldDispensing && titrantKeyHeldSeconds >= .2f)
                 {
-                    game.DispenseTitrant(.5d * titrantKeyHeldSeconds);
+                    game.DispenseTitrant(.5d * titrantKeyHeldSeconds * titrantMultiplier);
                     titrantHoldDispensing = true;
                 }
                 else if (titrantHoldDispensing)
                 {
-                    game.DispenseTitrant(.5d * Time.deltaTime);
+                    game.DispenseTitrant(.5d * Time.deltaTime * titrantMultiplier);
                 }
             }
             if (Input.GetKeyUp(KeyCode.T) && !titrantHoldDispensing
                 && aimedVessel != null && game.IsTitrationActive(aimedVessel.Station))
             {
-                game.DispenseTitrant(.1d);
+                var tapMultiplier = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 5d : 1d;
+                game.DispenseTitrant(.1d * tapMultiplier);
             }
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
                 game.RecordConductometricReading();
@@ -947,13 +952,13 @@ namespace ChemistryLab.Desktop
                 DispatchInventory();
             }
 
-            if (!inspectorFocused)
+            if (!inspectorFocused && !graphFocused)
             {
                 UpdateLook();
                 UpdateMovement();
             }
             UpdateInteraction();
-            if (!inspectorFocused)
+            if (!inspectorFocused && !graphFocused)
             {
                 UpdateZoom();
                 UpdateCameraMotion();
