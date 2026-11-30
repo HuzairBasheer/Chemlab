@@ -460,7 +460,7 @@ namespace ChemistryLab.Desktop
                 var chemical = RuntimeChemicalRegistry.FindByFormula(stock[formulaIndex]);
                 if (chemical != null) ids[slot++] = chemical.Id;
             }
-            return ids;
+            return slot == 0 ? EmptyQuickChemicalIds : ids;
         }
 
         public string MissingExperimentStockFormulas()

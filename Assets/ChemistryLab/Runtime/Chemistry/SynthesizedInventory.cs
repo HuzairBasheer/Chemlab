@@ -176,6 +176,8 @@ namespace ChemistryLab.Desktop
                 return string.Empty;
             }
 
+            var hydrate = formula.IndexOf('·');
+            if (hydrate >= 0) formula = formula.Substring(0, hydrate);
             return formula
                 .Replace("₀", "0")
                 .Replace("₁", "1")
@@ -187,6 +189,10 @@ namespace ChemistryLab.Desktop
                 .Replace("₇", "7")
                 .Replace("₈", "8")
                 .Replace("₉", "9")
+                .Replace("(AQ)", string.Empty)
+                .Replace("(S)", string.Empty)
+                .Replace("(L)", string.Empty)
+                .Replace("(G)", string.Empty)
                 .Replace("↑", string.Empty)
                 .Replace("↓", string.Empty)
                 .Replace(" ", string.Empty)

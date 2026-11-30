@@ -596,12 +596,6 @@ namespace ChemistryLab.Desktop
         public void SetQuickSelectionLegend(string legend)
         {
             if (quickSelectionText != null) quickSelectionText.text = legend;
-            if (secondaryControlsText != null && DesktopLabGame.StudentMode)
-            {
-                var missing = game == null ? string.Empty : game.MissingExperimentStockFormulas();
-                secondaryControlsText.text = "1–9  " + legend
-                    + (string.IsNullOrEmpty(missing) ? string.Empty : " · NOT FOUND: " + missing);
-            }
         }
 
         public void RefreshQuickSelectionLegend()
@@ -1181,14 +1175,16 @@ namespace ChemistryLab.Desktop
             SetButtonLabel("Touch Amount Plus Button", "] +1g", "] +1g");
             SetButtonLabel("Touch Heat Button", "HEAT +", "HEAT +");
             SetButtonLabel("Touch Cool Button", "COOL -", "COOL -");
-            SetButtonLabel("Touch Dilute Button", "F8 · DILUTE", "F8 · DILUTE");
+            SetButtonLabel("Touch Dilute Button", "F8 · DILUTE " + game.SelectedDilutionMillilitres.ToString("0") + " mL",
+                "F8 · DILUTE " + game.SelectedDilutionMillilitres.ToString("0") + " mL");
             SetButtonLabel("Touch Collect Button", "C · COLLECT", "C · COLLECT");
             SetButtonLabel("Touch Inventory Button", "I · STOCK", "I · STOCK");
             if (touchInventoryButton != null) touchInventoryButton.gameObject.SetActive(!DesktopLabGame.StudentMode);
             SetButtonLabel("Inspector Close Button", "CLOSE · V", "CLOSE · V");
             SetButtonLabel("Inspector Heat Button", "+25°C", "+25°C");
             SetButtonLabel("Inspector Cool Button", "-25°C", "-25°C");
-            SetButtonLabel("Inspector Dilute Button", "DILUTE", "DILUTE");
+            SetButtonLabel("Inspector Dilute Button", "DILUTE " + game.SelectedDilutionMillilitres.ToString("0") + " mL",
+                "DILUTE " + game.SelectedDilutionMillilitres.ToString("0") + " mL");
             SetButtonLabel("Inspector Collect Button", "COLLECT", "COLLECT");
             SetButtonLabel("Inspector Put Away Button", "PUT AWAY", "PUT AWAY");
             SetButtonLabel("Inspector Inventory Button", "BATCH", "BATCH");
@@ -1605,8 +1601,13 @@ namespace ChemistryLab.Desktop
             quickSelectionText = CreateText("Quick Selection", footer.transform,
                 LabLocalization.Text("1–9  SELECT SAMPLE", "1–9  SELECT SAMPLE"),
                 monoFont, 13, FontStyle.Bold, LabTheme.UiEquation, TextAnchor.MiddleRight,
-                new Vector2(0.87f, 0.48f), Vector2.one,
+                new Vector2(0.62f, 0.48f), Vector2.one,
                 Vector2.zero, new Vector2(-20f, 0f));
+            quickSelectionText.resizeTextForBestFit = true;
+            quickSelectionText.resizeTextMinSize = 9;
+            quickSelectionText.resizeTextMaxSize = 13;
+            quickSelectionText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            quickSelectionText.verticalOverflow = VerticalWrapMode.Overflow;
 
             CreateText(
                 "Diagnostics Control",
@@ -1718,22 +1719,6 @@ namespace ChemistryLab.Desktop
             if (vesselAimed && DesktopLabGame.StudentMode && game != null)
             {
                 secondaryControlsText.text += " · F8 " + game.SelectedDilutionMillilitres.ToString("0") + " mL [ / ]";
-                if (ExperimentGuides.Selected != null && ExperimentGuides.Selected.stock != null)
-                {
-                    var stock = new StringBuilder(" · 1–9 ");
-                    var slot = 0;
-                    for (var index = 0; index < ExperimentGuides.Selected.stock.Length && slot < 9; index++)
-                    {
-                        var chemical = RuntimeChemicalRegistry.FindByFormula(ExperimentGuides.Selected.stock[index]);
-                        if (chemical == null) continue;
-                        if (slot > 0) stock.Append("  ");
-                        stock.Append(slot + 1).Append(' ').Append(chemical.Formula);
-                        slot++;
-                    }
-                    var missing = game.MissingExperimentStockFormulas();
-                    if (!string.IsNullOrEmpty(missing)) stock.Append(" · NOT FOUND: ").Append(missing);
-                    secondaryControlsText.text += stock.ToString();
-                }
             }
         }
 
@@ -2436,16 +2421,16 @@ namespace ChemistryLab.Desktop
             inspectorDiluteButton = CreateButton(
                 "Inspector Dilute Button",
                 inspectorActions.transform,
-                "DILUTE",
+                "DILUTE 50 mL",
                 new Vector2(136f, 7f),
-                new Vector2(202f, 53f),
+                new Vector2(222f, 53f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchDilute(); });
 
             inspectorCollectButton = CreateButton(
                 "Inspector Collect Button",
                 inspectorActions.transform,
                 "COLLECT",
-                new Vector2(206f, 7f),
+                new Vector2(226f, 7f),
                 new Vector2(276f, 53f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchCollect(); });
 
