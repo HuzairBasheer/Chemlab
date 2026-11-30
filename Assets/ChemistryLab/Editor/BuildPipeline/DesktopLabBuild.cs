@@ -48,6 +48,7 @@ namespace ChemistryLab.Desktop.Editor
         public static void ValidateOnly()
         {
             TitrationSession.SelfCheck();
+            ConductometricModel.SelfCheck();
             ModernLabArtIntegration.ValidateAssetsOrThrow();
             var validation = ValidateData();
             WriteStructuredReport(

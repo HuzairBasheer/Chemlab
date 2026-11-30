@@ -62,7 +62,7 @@
       "id": "exp-02-conduct-strong",
       "number": 2,
       "title": "Conductometric Titration: Strong Acid vs Strong Base",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Determine the strength of HCl by titrating it with NaOH and following the change in conductance.",
       "theory": "Before the equivalence point the fast H+ ions are replaced by slower Na+ ions, so conductance falls. After the equivalence point excess OH- ions raise it again. The two straight lines meet at the equivalence point.",
       "apparatus": [
@@ -81,6 +81,7 @@
         "NaOH"
       ],
       "procedure": [
+        "IN THE SIMULATOR: select this experiment (Tab), aim at the vessel and press N. Tap T to add NaOH (hold T for a steady flow); a reading is recorded every 1 mL, or press Enter to record one yourself. After at least 8 points press G to open the graph and click Analyse.",
         "Pipette a fixed volume of HCl into a beaker and dilute with distilled water so the electrodes are covered.",
         "Fill the burette with standard NaOH.",
         "Record the initial conductance.",
@@ -95,7 +96,7 @@
       "id": "exp-03-conduct-weak",
       "number": 3,
       "title": "Conductometric Titration: Weak Acid vs Strong Base",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Determine the strength of acetic acid by titrating it with NaOH and following the change in conductance.",
       "theory": "Acetic acid is weakly ionised, so its initial conductance is low. Adding NaOH forms sodium acetate, a fully ionised salt, so conductance rises slowly. After the equivalence point excess OH- makes it rise sharply.",
       "apparatus": [
@@ -114,6 +115,7 @@
         "NaOH"
       ],
       "procedure": [
+        "IN THE SIMULATOR: select this experiment (Tab), aim at the vessel and press N. Tap T to add NaOH (hold T for a steady flow); a reading is recorded every 1 mL, or press Enter to record one yourself. After at least 8 points press G to open the graph and click Analyse.",
         "Pipette a fixed volume of acetic acid into a beaker and dilute with distilled water to cover the electrodes.",
         "Fill the burette with standard NaOH.",
         "Record the initial conductance.",

@@ -867,6 +867,9 @@ namespace ChemistryLab.Desktop
             {
                 game.DispenseTitrant(.1d);
             }
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+                game.RecordConductometricReading();
+            if (Input.GetKeyDown(KeyCode.G)) game.ToggleConductometricGraph();
             if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Q))
                 game.Hud.ToggleMissionBoard();
             if (Input.GetKeyDown(KeyCode.Backspace)) DispatchPutAway();

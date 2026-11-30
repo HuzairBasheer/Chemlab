@@ -33,6 +33,13 @@ educational gameplay estimates, not laboratory operating limits.
 - The condition yield multiplier changes estimated recovered mass; purity is
   stored separately so yield is not incorrectly presented as purity.
 
+## Conductometric model assumptions
+
+- Limiting molar ionic conductivities are used at 25 °C.
+- No Kohlrausch concentration or activity corrections are applied.
+- Volumes are additive, and `Kw = 1e-14`.
+- The model uses one monoprotic acid at a time with NaOH.
+
 Current explicit profiles include MnO₂-catalysed H₂O₂ decomposition, four
 acidic oxidation systems, acidic Fe²⁺/permanganate, and hot concentrated
 sulfuric acid with copper. Other reactions still receive pH, concentration,

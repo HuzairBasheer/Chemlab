@@ -58,6 +58,7 @@ namespace ChemistryLab.Desktop
         private LabStation currentVesselStation = LabStation.Workbench;
         private ReactionOutcome currentOutcome;
         private TitrationSession titrationSession;
+        private ConductometricSession conductometricSession;
         private LabStation titrationStation;
         private GameObject titrationBurette;
         private Transform titrationBuretteLiquid;
@@ -705,7 +706,7 @@ namespace ChemistryLab.Desktop
                 }
                 candidate[candidate.Count - 1] = new VesselAddition(stagedChemical.Id, consumed);
             }
-            var endedTitration = titrationSession != null;
+            var endedTitration = titrationSession != null || conductometricSession != null;
             ClearTitrationSession();
             additions.Add(candidate[candidate.Count - 1]);
             if (directLoad)
@@ -754,7 +755,7 @@ namespace ChemistryLab.Desktop
 
         public bool CanCollectProduct(LabStation station)
         {
-            if (titrationSession != null && titrationStation == station)
+            if ((titrationSession != null || conductometricSession != null) && titrationStation == station)
             {
                 return false;
             }
@@ -789,7 +790,7 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
-            if (titrationSession != null && titrationStation == station)
+            if ((titrationSession != null || conductometricSession != null) && titrationStation == station)
             {
                 ClearTitrationSession();
                 additions.Clear();
@@ -978,7 +979,11 @@ namespace ChemistryLab.Desktop
 
             List<VesselAddition> additions;
             ReactionEnvironment environment;
-            var analyte = RuntimeChemicalRegistry.GetChemical("hydrochloric-acid");
+            var guideId = ExperimentGuides.Selected == null ? string.Empty : ExperimentGuides.Selected.id;
+            var conductometric = string.Equals(guideId, "exp-02-conduct-strong", StringComparison.Ordinal)
+                || string.Equals(guideId, "exp-03-conduct-weak", StringComparison.Ordinal);
+            var weakAcid = string.Equals(guideId, "exp-03-conduct-weak", StringComparison.Ordinal);
+            var analyte = RuntimeChemicalRegistry.GetChemical(weakAcid ? "acetic-acid" : "hydrochloric-acid");
             if (analyte == null || !vesselAdditions.TryGetValue(station, out additions)
                 || !vesselEnvironments.TryGetValue(station, out environment))
             {
@@ -988,24 +993,40 @@ namespace ChemistryLab.Desktop
             var analyteMolarity = UnityEngine.Random.Range(50, 151) / 1000d;
             additions.Clear();
             GetVesselLifecycle(station).Reset();
-            environment.Reset(BaselineTemperatureC, .025d);
+            environment.Reset(BaselineTemperatureC, conductometric ? .100d : .025d);
+            var analyteVolumeLitres = conductometric ? .020d : .025d;
             additions.Add(new VesselAddition(
-                "hydrochloric-acid", analyteMolarity * .025d * analyte.MolarMass));
-            titrationSession = new TitrationSession(analyteMolarity);
+                weakAcid ? "acetic-acid" : "hydrochloric-acid",
+                analyteMolarity * analyteVolumeLitres * analyte.MolarMass));
+            if (conductometric)
+            {
+                conductometricSession = new ConductometricSession(new ConductometricModel(
+                    weakAcid, analyteMolarity, 20d, 80d, .100d, 1d));
+            }
+            else
+            {
+                titrationSession = new TitrationSession(analyteMolarity);
+            }
             titrationStation = currentVesselStation = station;
             CreateTitrationBurette(station);
             RefreshVesselVisual(station);
-            RefreshOutcome(station);
+            RefreshOutcome(station, conductometric);
+            if (conductometric) hud.SetConductometricDisplay(conductometricSession);
             RefreshGuidance();
             hud.ShowVesselSection();
             hud.ShowTransient(LabLocalization.Text(
-                "HCl titration started · tap/hold T to dispense NaOH.",
-                "HCl titration started · tap/hold T to dispense NaOH."));
+                conductometric ? "Conductometric titration started · T dispenses NaOH." : "HCl titration started · tap/hold T to dispense NaOH.",
+                conductometric ? "Conductometric titration started · T dispenses NaOH." : "HCl titration started · tap/hold T to dispense NaOH."));
         }
 
         public bool IsTitrationActive(LabStation station)
         {
-            return titrationSession != null && titrationStation == station;
+            return (titrationSession != null || conductometricSession != null) && titrationStation == station;
+        }
+
+        public bool IsConductometricActive(LabStation station)
+        {
+            return conductometricSession != null && titrationStation == station;
         }
 
         public void DispenseTitrant(double ml)
@@ -1013,6 +1034,12 @@ namespace ChemistryLab.Desktop
             if (!IsTitrationActive(titrationStation)
                 || !EnsureCanOperateVesselStation(titrationStation, "dispense titrant"))
             {
+                return;
+            }
+
+            if (conductometricSession != null)
+            {
+                DispenseConductometricTitrant(ml);
                 return;
             }
 
@@ -1069,6 +1096,78 @@ namespace ChemistryLab.Desktop
             {
                 RefreshOutcome(titrationStation);
             }
+        }
+
+        private void DispenseConductometricTitrant(double ml)
+        {
+            List<VesselAddition> additions;
+            ReactionEnvironment environment;
+            var titrant = RuntimeChemicalRegistry.GetChemical("sodium-hydroxide");
+            if (titrant == null || !vesselAdditions.TryGetValue(titrationStation, out additions)
+                || !vesselEnvironments.TryGetValue(titrationStation, out environment)) return;
+
+            var dispensedMl = conductometricSession.Dispense(ml);
+            if (dispensedMl <= 0d) return;
+            var grams = .100d * dispensedMl / 1000d * titrant.MolarMass;
+            var merged = false;
+            for (var index = 0; index < additions.Count; index++)
+            {
+                if (!string.Equals(additions[index].ChemicalId, "sodium-hydroxide", StringComparison.Ordinal)) continue;
+                additions[index] = new VesselAddition("sodium-hydroxide", additions[index].Grams + grams);
+                merged = true;
+                break;
+            }
+            if (!merged) additions.Add(new VesselAddition("sodium-hydroxide", grams));
+
+            environment.Dilute(dispensedMl / 1000d);
+            UpdateTitrationBuretteLevel();
+            if (!LabAccessibility.ReducedMotion)
+            {
+                titrationDispenseUntil = Time.time + .12f;
+                if (titrationDrop != null && !titrationDrop.gameObject.activeSelf)
+                {
+                    titrationDropCycleStarted = Time.time;
+                    titrationDrop.gameObject.SetActive(true);
+                }
+            }
+            RefreshOutcome(titrationStation, true);
+            RefreshVesselVisual(titrationStation);
+            hud.SetConductometricDisplay(conductometricSession);
+        }
+
+        public void RecordConductometricReading()
+        {
+            if (conductometricSession == null) return;
+            if (!conductometricSession.RecordReading())
+            {
+                hud.ShowTransient(LabLocalization.Text("Could not record this reading.", "Could not record this reading."));
+                return;
+            }
+
+            var session = conductometricSession;
+            hud.SetConductometricDisplay(session, true);
+            hud.ShowTransient(LabLocalization.Text("Recorded ", "Recorded ")
+                + session.ReadingMl.ToString("0.00") + " mL · "
+                + session.MeterReadingMilliSiemens.ToString("0.00") + " mS");
+        }
+
+        public void ToggleConductometricGraph()
+        {
+            if (conductometricSession != null && hud != null) hud.ToggleConductometricGraph();
+        }
+
+        public void AnalyseConductometricTitration()
+        {
+            if (conductometricSession == null) return;
+            double equivalenceMl, acidMolarity, percentError;
+            if (!conductometricSession.TryAnalyse(out equivalenceMl, out acidMolarity, out percentError))
+            {
+                hud.ShowTransient(LabLocalization.Text("Record more distinct points before analysis.", "Record more distinct points before analysis."));
+                return;
+            }
+
+            hud.SetConductometricAnalysis(equivalenceMl, acidMolarity, percentError,
+                conductometricSession.Model.AcidMolarity);
         }
 
         public void CycleSynthesizedBatch()
@@ -1162,13 +1261,14 @@ namespace ChemistryLab.Desktop
 
         private void ClearTitrationSession()
         {
-            if (titrationSession == null)
+            if (titrationSession == null && conductometricSession == null)
             {
                 return;
             }
 
             var previousStation = titrationStation;
             titrationSession = null;
+            conductometricSession = null;
             if (titrationBurette != null)
             {
                 titrationBurette.SetActive(false);
@@ -1180,6 +1280,7 @@ namespace ChemistryLab.Desktop
             if (hud != null)
             {
                 hud.SetTitrationDisplay(null, 7d);
+                hud.SetConductometricDisplay(null);
             }
             RefreshVesselVisual(previousStation);
         }
@@ -1215,12 +1316,14 @@ namespace ChemistryLab.Desktop
 
         private void UpdateTitrationBuretteLevel()
         {
-            if (titrationBuretteLiquid == null || titrationSession == null)
+            if (titrationBuretteLiquid == null || (titrationSession == null && conductometricSession == null))
             {
                 return;
             }
 
-            var remaining = Mathf.Clamp01((50f - (float)titrationSession.DispensedMl) / 50f);
+            var dispensed = conductometricSession != null
+                ? conductometricSession.DispensedMl : titrationSession.DispensedMl;
+            var remaining = Mathf.Clamp01((50f - (float)dispensed) / 50f);
             var height = .55f * remaining;
             titrationBuretteLiquid.localScale = new Vector3(.016f, height * .5f, .016f);
             titrationBuretteLiquid.localPosition = new Vector3(0f, -.275f + height * .5f, 0f);
@@ -1579,11 +1682,13 @@ namespace ChemistryLab.Desktop
                 && vesselAdditions.TryGetValue(currentVesselStation, out additions))
             {
                 var titration = titrationSession != null && titrationStation == currentVesselStation;
+                var conductometric = conductometricSession != null && titrationStation == currentVesselStation;
                 if (titration)
                 {
                     hud.SetTitrationDisplay(titrationSession, currentOutcome.EstimatedPH);
                 }
-                hud.SetVessel(additions, currentOutcome, currentVesselStation, titration);
+                if (conductometric) hud.SetConductometricDisplay(conductometricSession);
+                hud.SetVessel(additions, currentOutcome, currentVesselStation, titration, conductometric);
                 if (reactionCameraActive)
                 {
                     hud.ShowReactionPresentation(currentOutcome, currentVesselStation);
@@ -3100,6 +3205,13 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
+            if (conductometricSession != null && titrationStation == currentVesselStation)
+            {
+                hud.SetMission(LabLocalization.Text("Conductometric titration · Enter records a reading; G opens the graph.",
+                    "Conductometric titration · Enter records a reading; G opens the graph."), false);
+                return;
+            }
+
             var lifecycle = GetVesselLifecycle(currentVesselStation);
             if (lifecycle.RequiresCleanup)
             {
@@ -3131,11 +3243,12 @@ namespace ChemistryLab.Desktop
                 : GetVesselLifecycle(station).Advance(additions, station, environment, out committedNow);
             currentVesselStation = station;
             var titration = titrationSession != null && titrationStation == station;
+            var conductometric = conductometricSession != null && titrationStation == station;
             if (titration)
             {
                 hud.SetTitrationDisplay(titrationSession, currentOutcome.EstimatedPH);
             }
-            hud.SetVessel(additions, currentOutcome, station, titration);
+            hud.SetVessel(additions, currentOutcome, station, titration, conductometric);
             hud.SetTemperature(currentOutcome.TemperatureC);
             hud.SetSafety(!currentOutcome.SafetyViolation, currentOutcome.Safety);
             hud.SetSafetySystem(labSafety);

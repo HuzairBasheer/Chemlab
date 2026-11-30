@@ -83,7 +83,21 @@ namespace ChemistryLab.Desktop
         private ScrollRect vesselDetailsScroll;
         private bool vesselAimed;
         private TitrationSession displayedTitrationSession;
+        private ConductometricSession displayedConductometricSession;
         private double displayedTitrationPH = 7d;
+        private GameObject conductometricPanel;
+        private GameObject conductometricGraphPanel;
+        private RectTransform conductometricGraphDrawings;
+        private Text conductometricText;
+        private Text conductometricGraphStatus;
+        private Text conductometricGraphResult;
+        private Button conductometricAnalyseButton;
+        private bool conductometricGraphVisible;
+        private bool conductometricAnalysisVisible;
+        private double conductometricEquivalenceMl;
+        private double conductometricResultMolarity;
+        private double conductometricResultError;
+        private double conductometricTrueMolarity;
         private bool settingsReturnToMainMenu;
         private bool experimentPreviousCursorLocked;
         private GameObject experimentPreviousSelection;
@@ -736,6 +750,143 @@ namespace ChemistryLab.Desktop
             }
         }
 
+        public void SetConductometricDisplay(ConductometricSession session, bool refreshGraph = false)
+        {
+            var sessionChanged = displayedConductometricSession != session;
+            if (sessionChanged)
+            {
+                displayedConductometricSession = session;
+                conductometricGraphVisible = false;
+                conductometricAnalysisVisible = false;
+                UpdateSecondaryControls();
+            }
+            if (conductometricPanel == null) return;
+            conductometricPanel.SetActive(session != null);
+            conductometricGraphPanel.SetActive(session != null && conductometricGraphVisible);
+            if (session == null) return;
+
+            conductometricText.text = LabLocalization.Text("BURETTE · ", "BURETTE · ")
+                + session.ReadingMl.ToString("0.00") + " mL\n"
+                + LabLocalization.Text("CONDUCTANCE · ", "CONDUCTANCE · ")
+                + session.MeterReadingMilliSiemens.ToString("0.00") + " mS\n"
+                + LabLocalization.Text("pH (model) · ", "pH (model) · ")
+                + session.DisplayedPh.ToString("0.00") + "\n"
+                + LabLocalization.Text("RECORDED POINTS · ", "RECORDED POINTS · ")
+                + session.RecordedCount + "\nEnter: record · G: graph · C: clear";
+            if (refreshGraph) conductometricAnalysisVisible = false;
+            if (conductometricGraphVisible && (sessionChanged || refreshGraph))
+            {
+                DrawConductometricGraph(session);
+            }
+        }
+
+        public void ToggleConductometricGraph()
+        {
+            if (displayedConductometricSession == null || conductometricGraphPanel == null) return;
+            conductometricGraphVisible = !conductometricGraphVisible;
+            conductometricGraphPanel.SetActive(conductometricGraphVisible);
+            if (conductometricGraphVisible) DrawConductometricGraph(displayedConductometricSession);
+        }
+
+        public void SetConductometricAnalysis(
+            double equivalenceMl, double acidMolarity, double percentError, double trueMolarity)
+        {
+            conductometricEquivalenceMl = equivalenceMl;
+            conductometricResultMolarity = acidMolarity;
+            conductometricResultError = percentError;
+            conductometricTrueMolarity = trueMolarity;
+            conductometricAnalysisVisible = true;
+            if (conductometricGraphVisible && displayedConductometricSession != null)
+                DrawConductometricGraph(displayedConductometricSession);
+        }
+
+        private void DrawConductometricGraph(ConductometricSession session)
+        {
+            if (session == null || conductometricGraphDrawings == null) return;
+            for (var index = conductometricGraphDrawings.childCount - 1; index >= 0; index--)
+                Destroy(conductometricGraphDrawings.GetChild(index).gameObject);
+
+            var volumes = session.RecordedVolumesMl;
+            var values = session.RecordedCorrectedMilliSiemens;
+            for (var index = 1; index < volumes.Count; index++)
+            {
+                CreateGraphLine(conductometricGraphDrawings,
+                    (float)volumes[index - 1] / 50f * 620f,
+                    Mathf.Clamp((float)values[index - 1] / 100f, 0f, 1f) * 280f,
+                    (float)volumes[index] / 50f * 620f,
+                    Mathf.Clamp((float)values[index] / 100f, 0f, 1f) * 280f,
+                    2f, new Color(.98f, .70f, .24f, .9f), "Conductance Segment");
+            }
+            for (var index = 0; index < volumes.Count; index++)
+            {
+                CreateGraphSquare(conductometricGraphDrawings,
+                    (float)volumes[index] / 50f * 620f,
+                    Mathf.Clamp((float)values[index] / 100f, 0f, 1f) * 280f,
+                    new Color(.98f, .78f, .36f, 1f), "Conductance Point");
+            }
+
+            if (conductometricAnalysisVisible)
+            {
+                var x = Mathf.Clamp01((float)conductometricEquivalenceMl / 50f) * 620f;
+                CreateGraphLine(conductometricGraphDrawings, x, 0f, x, 280f, 2f,
+                    new Color(.42f, .83f, .98f, .95f), "Equivalence Line");
+                conductometricGraphResult.text = LabLocalization.Text("Equivalence: ", "Equivalence: ")
+                    + conductometricEquivalenceMl.ToString("0.00") + " mL · "
+                    + LabLocalization.Text("Acid: ", "Acid: ") + conductometricResultMolarity.ToString("0.000")
+                    + " M · " + LabLocalization.Text("error ", "error ")
+                    + conductometricResultError.ToString("0.0") + "%\n"
+                    + LabLocalization.Text("True molarity: ", "True molarity: ")
+                    + conductometricTrueMolarity.ToString("0.000") + " M";
+            }
+            else
+            {
+                conductometricGraphResult.text = string.Empty;
+            }
+
+            var ready = session.RecordedCount >= ConductometricSession.MinimumPointsForAnalysis;
+            conductometricAnalyseButton.gameObject.SetActive(ready);
+            conductometricGraphStatus.text = conductometricAnalysisVisible ? string.Empty : ready
+                ? LabLocalization.Text("Ready to analyse", "Ready to analyse")
+                : LabLocalization.Text("Record at least 8 points", "Record at least 8 points");
+        }
+
+        private static void CreateGraphLine(
+            RectTransform parent, float x1, float y1, float x2, float y2,
+            float thickness, Color colour, string name)
+        {
+            var line = new GameObject(name, typeof(RectTransform), typeof(Image));
+            line.transform.SetParent(parent, false);
+            var rect = line.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = Vector2.zero;
+            rect.pivot = new Vector2(.5f, .5f);
+            var dx = x2 - x1;
+            var dy = y2 - y1;
+            rect.anchoredPosition = new Vector2((x1 + x2) * .5f, (y1 + y2) * .5f);
+            rect.sizeDelta = new Vector2(Mathf.Sqrt(dx * dx + dy * dy), thickness);
+            rect.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
+            var image = line.GetComponent<Image>();
+            image.sprite = GetRoundedSprite();
+            image.type = Image.Type.Sliced;
+            image.color = colour;
+            image.raycastTarget = false;
+        }
+
+        private static void CreateGraphSquare(RectTransform parent, float x, float y, Color colour, string name)
+        {
+            var square = new GameObject(name, typeof(RectTransform), typeof(Image));
+            square.transform.SetParent(parent, false);
+            var rect = square.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = Vector2.zero;
+            rect.pivot = new Vector2(.5f, .5f);
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(8f, 8f);
+            var image = square.GetComponent<Image>();
+            image.sprite = GetRoundedSprite();
+            image.type = Image.Type.Sliced;
+            image.color = colour;
+            image.raycastTarget = false;
+        }
+
         public bool ReactionPresentationVisible
         {
             get { return reactionOverlay != null && reactionOverlay.activeSelf; }
@@ -893,26 +1044,31 @@ namespace ChemistryLab.Desktop
             IReadOnlyList<VesselAddition> additions,
             ReactionOutcome outcome,
             LabStation station,
-            bool titration = false)
+            bool titration = false,
+            bool conductometric = false)
         {
             if (vesselTitleText == null || outcome == null)
             {
                 return;
             }
 
-            vesselTitleText.text = titration
+            vesselTitleText.text = conductometric
+                ? LabLocalization.Text("CONDUCTOMETRIC TITRATION", "CONDUCTOMETRIC TITRATION")
+                : titration
                 ? LabLocalization.Text("HCl TITRATION", "HCl TITRATION")
                 : LabLocalization.IsEnglish
                     ? LocalizeReactionStatus(outcome.Status)
                     : outcome.Title;
             if (!titration && outcome.ProductCollected)
                 vesselTitleText.text = LabLocalization.Text("Collected · cleanup required", "Collected · cleanup required");
-            vesselEquationText.text = titration
+            vesselEquationText.text = conductometric
+                ? LabLocalization.Text("ACID TITRATION WITH NaOH", "ACID TITRATION WITH NaOH")
+                : titration
                 ? LabLocalization.Text("HCl TITRATION WITH NaOH", "HCl TITRATION WITH NaOH")
                 : outcome.Equation;
 
             var builder = new StringBuilder();
-            if (outcome.ReactionCommitted && !titration)
+            if (outcome.ReactionCommitted && !titration && !conductometric)
             {
                 builder.Append(LabLocalization.Text("REACTION COMMITTED · NO REPLAY\n", "REACTION COMMITTED · NO REPLAY\n"));
                 builder.Append(outcome.ProductCollected
@@ -928,7 +1084,7 @@ namespace ChemistryLab.Desktop
             }
             builder.Append(LabLocalization.Text("LOCATION\n", "LOCATION\n"));
             builder.Append(DesktopLabGame.ZoneLabel(station));
-            builder.Append(outcome.ReactionCommitted && !titration
+            builder.Append(outcome.ReactionCommitted && !titration && !conductometric
                 ? LabLocalization.Text("\n\nRECORDED INPUTS\n", "\n\nRECORDED INPUTS\n")
                 : LabLocalization.Text("\n\nCONTENTS\n", "\n\nCONTENTS\n"));
             if (additions == null || additions.Count == 0)
@@ -965,11 +1121,13 @@ namespace ChemistryLab.Desktop
             builder.Append(LabLocalization.Text("\nCATALYST\n", "\nCATALYST\n"));
             builder.Append(LocalizeCatalyst(outcome.CatalystSummary));
 
-            if (titration)
+            if (titration || conductometric)
             {
-                builder.Append(LabLocalization.Text(
-                    "\n\nTITRATION VESSEL\nPress C to clear the vessel; there is no product to collect.",
-                    "\n\nTITRATION VESSEL\nPress C to clear; no product is available to collect."));
+                builder.Append(conductometric
+                    ? LabLocalization.Text("\n\nCONDUCTOMETRIC TITRATION\nEnter records · G opens graph · C clears.",
+                        "\n\nCONDUCTOMETRIC TITRATION\nEnter records · G opens graph · C clears.")
+                    : LabLocalization.Text("\n\nTITRATION VESSEL\nPress C to clear the vessel; there is no product to collect.",
+                        "\n\nTITRATION VESSEL\nPress C to clear; no product is available to collect."));
             }
             else if (outcome.Status == ReactionStatus.Reaction)
             {
@@ -1581,6 +1739,7 @@ namespace ChemistryLab.Desktop
             CreateQuickSlotStrip(canvasObject.transform);
             CreateTouchControls(canvasObject.transform);
             CreateTitrationPanels(canvasObject.transform);
+            CreateConductometricPanels(canvasObject.transform);
             CreateInspector(canvasObject.transform);
             CreateReactionPresentation(canvasObject.transform);
             CreateMainMenuOverlay(canvasObject.transform);
@@ -1793,6 +1952,89 @@ namespace ChemistryLab.Desktop
             titrationResultPanel.SetActive(false);
         }
 
+        private void CreateConductometricPanels(Transform parent)
+        {
+            conductometricPanel = CreatePanel("Conductometric Readout Panel", parent,
+                new Vector2(.5f, 0f), new Vector2(.5f, 0f), new Vector2(.5f, 0f),
+                new Vector2(-245f, 132f), new Vector2(245f, 276f),
+                LabTheme.WithAlpha(LabTheme.UiCard, .95f));
+            AddOutline(conductometricPanel, LabTheme.WithAlpha(LabTheme.UiBorderGlow, .42f), new Vector2(1f, -1f));
+            conductometricText = CreateText("Conductometric Readout", conductometricPanel.transform,
+                string.Empty, bodyFont, 14, FontStyle.Bold, LabTheme.UiText, TextAnchor.MiddleLeft,
+                Vector2.zero, Vector2.one, new Vector2(14f, 8f), new Vector2(-14f, -8f));
+            conductometricPanel.SetActive(false);
+
+            conductometricGraphPanel = CreatePanel("Conductometric Graph Panel", parent,
+                new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(.5f, .5f),
+                new Vector2(-390f, -170f), new Vector2(390f, 330f),
+                LabTheme.WithAlpha(LabTheme.UiCard, .98f));
+            AddOutline(conductometricGraphPanel, LabTheme.WithAlpha(LabTheme.UiBorderGlow, .52f), new Vector2(1f, -1f));
+            CreateText("Conductometric Graph Title", conductometricGraphPanel.transform,
+                LabLocalization.Text("CORRECTED CONDUCTANCE GRAPH", "CORRECTED CONDUCTANCE GRAPH"),
+                displayFont, 18, FontStyle.Bold, LabTheme.UiText, TextAnchor.MiddleLeft,
+                Vector2.zero, Vector2.zero, new Vector2(24f, 452f), new Vector2(420f, 484f));
+            conductometricGraphStatus = CreateText("Conductometric Graph Status", conductometricGraphPanel.transform,
+                "Record at least 8 points", bodyFont, 13, FontStyle.Bold, LabTheme.UiAccent,
+                TextAnchor.MiddleLeft, Vector2.zero, Vector2.zero,
+                new Vector2(24f, 420f), new Vector2(510f, 448f));
+            conductometricGraphResult = CreateText("Conductometric Graph Result", conductometricGraphPanel.transform,
+                string.Empty, bodyFont, 13, FontStyle.Bold, LabTheme.UiEquation, TextAnchor.MiddleLeft,
+                Vector2.zero, Vector2.zero, new Vector2(24f, 416f), new Vector2(548f, 454f));
+            conductometricAnalyseButton = CreateButton("Conductometric Analyse Button",
+                conductometricGraphPanel.transform, "ANALYSE",
+                new Vector2(574f, 440f), new Vector2(752f, 486f),
+                () => { if (game != null) game.AnalyseConductometricTitration(); });
+            conductometricAnalyseButton.gameObject.SetActive(false);
+
+            var plotObject = new GameObject("Conductometric Graph Plot", typeof(RectTransform));
+            plotObject.transform.SetParent(conductometricGraphPanel.transform, false);
+            var plotRect = plotObject.GetComponent<RectTransform>();
+            plotRect.anchorMin = plotRect.anchorMax = Vector2.zero;
+            plotRect.pivot = Vector2.zero;
+            plotRect.offsetMin = new Vector2(86f, 74f);
+            plotRect.offsetMax = new Vector2(706f, 374f);
+            CreateGraphLabel(conductometricGraphPanel.transform, "Conductance Axis Label",
+                "Corrected conductance (mS)", new Vector2(86f, 378f), new Vector2(390f, 406f), TextAnchor.MiddleLeft);
+            CreateGraphLabel(conductometricGraphPanel.transform, "Volume Axis Label",
+                "Burette volume (mL)", new Vector2(300f, 18f), new Vector2(520f, 46f), TextAnchor.MiddleCenter);
+
+            for (var tick = 0; tick <= 4; tick++)
+            {
+                var y = tick * 70f;
+                CreateGraphLine(plotRect, 0f, y, 620f, y, tick == 0 ? 2f : 1f,
+                    tick == 0 ? LabTheme.UiTextDim : new Color(1f, 1f, 1f, .14f), "Conductance Grid");
+                CreateGraphLabel(conductometricGraphPanel.transform, "Conductance Tick",
+                    (tick * 25).ToString(), new Vector2(34f, 64f + y),
+                    new Vector2(76f, 84f + y), TextAnchor.MiddleRight);
+            }
+            for (var tick = 0; tick <= 5; tick++)
+            {
+                var x = tick * 124f;
+                CreateGraphLine(plotRect, x, 0f, x, 280f, tick == 0 ? 2f : 1f,
+                    tick == 0 ? LabTheme.UiTextDim : new Color(1f, 1f, 1f, .14f), "Volume Grid");
+                CreateGraphLabel(conductometricGraphPanel.transform, "Volume Tick",
+                    (tick * 10).ToString(), new Vector2(64f + x, 48f),
+                    new Vector2(108f + x, 70f), TextAnchor.MiddleCenter);
+            }
+            var drawings = new GameObject("Conductometric Graph Drawings", typeof(RectTransform));
+            drawings.transform.SetParent(plotRect, false);
+            conductometricGraphDrawings = drawings.GetComponent<RectTransform>();
+            conductometricGraphDrawings.anchorMin = conductometricGraphDrawings.anchorMax = Vector2.zero;
+            conductometricGraphDrawings.pivot = Vector2.zero;
+            conductometricGraphDrawings.offsetMin = conductometricGraphDrawings.offsetMax = Vector2.zero;
+            conductometricGraphPanel.SetActive(false);
+        }
+
+        private Text CreateGraphLabel(
+            Transform parent, string name, string value, Vector2 min, Vector2 max, TextAnchor alignment)
+        {
+            var label = CreateText(name, parent, value, bodyFont, 13, FontStyle.Normal,
+                LabTheme.UiTextDim, alignment, Vector2.zero, Vector2.zero, min, max);
+            label.resizeTextMinSize = 13;
+            label.resizeTextMaxSize = 13;
+            return label;
+        }
+
         private void UpdateSecondaryControls()
         {
             var hint = footerHintText != null ? footerHintText : secondaryControlsText;
@@ -1801,7 +2043,12 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
-            if (vesselAimed && displayedTitrationSession != null)
+            if (displayedConductometricSession != null)
+            {
+                hint.text = LabLocalization.Text("Enter: record · G: graph · C: clear",
+                    "Enter: record · G: graph · C: clear");
+            }
+            else if (vesselAimed && displayedTitrationSession != null)
             {
                 hint.text = LabLocalization.Text(
                     "V DATA · N TITRATE · T TAP/HOLD · C CLEAR · ESC",
@@ -1828,7 +2075,8 @@ namespace ChemistryLab.Desktop
             hint.fontSize = 13;
             hint.resizeTextMinSize = 13;
             hint.resizeTextMaxSize = 13;
-            if (vesselAimed && DesktopLabGame.StudentMode && game != null)
+            if (displayedConductometricSession == null
+                && vesselAimed && DesktopLabGame.StudentMode && game != null)
             {
                 hint.text += " · F8 " + game.SelectedDilutionMillilitres.ToString("0") + " mL [ / ]";
             }
@@ -1857,6 +2105,7 @@ namespace ChemistryLab.Desktop
                     new Vector2(2f + slot * 110f, 3f),
                     new Vector2(108f + slot * 110f, 47f),
                     () => { if (game != null) game.SelectQuickChemical(index); });
+                quickSlotButtons[slot].transition = Selectable.Transition.None;
                 SetTouchTarget(quickSlotButtons[slot],
                     new Vector2(2f + slot * 110f, 3f), new Vector2(108f + slot * 110f, 47f));
             }
@@ -1963,6 +2212,9 @@ namespace ChemistryLab.Desktop
                     Vector2.zero, Vector2.one, new Vector2(2f, 0f), new Vector2(-2f, 0f));
                 experimentEntryButtons.Add(entry);
             }
+
+            AttachThinScrollbar(experimentListScroll, listViewport.GetComponent<RectTransform>(),
+                "Experiment List Scrollbar");
 
             var guidePanel = CreatePanel("Experiment Guide Panel", card.transform,
                 Vector2.zero, Vector2.one, new Vector2(.5f, .5f),
@@ -3211,24 +3463,35 @@ namespace ChemistryLab.Desktop
             scroll.viewport = rect; scroll.content = oldRect; scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 35f;
-            var scrollbarObject = new GameObject(text.name + " Scrollbar", typeof(RectTransform), typeof(Image), typeof(Scrollbar));
+            AttachThinScrollbar(scroll, rect, text.name + " Scrollbar");
+            return scroll;
+        }
+
+        private static void AttachThinScrollbar(ScrollRect scroll, RectTransform viewport, string name)
+        {
+            var scrollbarObject = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Scrollbar));
             scrollbarObject.transform.SetParent(viewport.transform, false);
             var scrollbarRect = scrollbarObject.GetComponent<RectTransform>();
             scrollbarRect.anchorMin = new Vector2(1f, 0f);
             scrollbarRect.anchorMax = Vector2.one;
             scrollbarRect.pivot = new Vector2(1f, 1f);
-            scrollbarRect.offsetMin = new Vector2(-5f, 2f);
+            scrollbarRect.offsetMin = new Vector2(-7f, 2f);
             scrollbarRect.offsetMax = new Vector2(-1f, -2f);
-            scrollbarObject.GetComponent<Image>().color = new Color(0.15f, 0.18f, 0.20f, 0.75f);
+            var track = scrollbarObject.GetComponent<Image>();
+            track.sprite = GetRoundedSprite();
+            track.type = Image.Type.Sliced;
+            track.color = new Color(0.15f, 0.18f, 0.20f, 0.15f);
             var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image));
             handle.transform.SetParent(scrollbarObject.transform, false);
-            handle.GetComponent<Image>().color = new Color(0.88f, 0.62f, 0.24f, 0.8f);
+            var handleImage = handle.GetComponent<Image>();
+            handleImage.sprite = GetRoundedSprite();
+            handleImage.type = Image.Type.Sliced;
+            handleImage.color = new Color(0.88f, 0.62f, 0.24f, 0.5f);
             var scrollbar = scrollbarObject.GetComponent<Scrollbar>();
             scrollbar.direction = Scrollbar.Direction.BottomToTop;
             scrollbar.handleRect = handle.GetComponent<RectTransform>();
-            scrollbar.targetGraphic = handle.GetComponent<Image>();
+            scrollbar.targetGraphic = handleImage;
             scroll.verticalScrollbar = scrollbar;
-            return scroll;
         }
 
         private static void ResetInspectorScroll(ScrollRect scroll)
