@@ -301,6 +301,7 @@ namespace ChemistryLab.Desktop
                 SetVesselParticleRate(visual.Precipitate, visual.PrecipitateRate * envelope * motionScale);
                 SetVesselParticleRate(visual.Fumes, visual.FumeRate * envelope * motionScale);
                 var fumeVelocity = visual.Fumes.velocityOverLifetime;
+                fumeVelocity.x = new ParticleSystem.MinMaxCurve(0f);
                 fumeVelocity.z = new ParticleSystem.MinMaxCurve(visual.InHood && labSafety.FumeHoodFanOn ? -.035f : 0f);
                 fumeVelocity.y = new ParticleSystem.MinMaxCurve(LabAccessibility.ReducedMotion ? .022f : .065f);
                 if (progress >= 1f)
