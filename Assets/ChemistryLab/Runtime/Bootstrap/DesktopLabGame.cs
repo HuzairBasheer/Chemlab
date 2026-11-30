@@ -767,6 +767,12 @@ namespace ChemistryLab.Desktop
             }
 
             lifecycle.MarkCollected();
+            if (StudentMode)
+            {
+                additions.Clear();
+                lifecycle.Reset();
+                environment.Reset(BaselineTemperatureC, .100d);
+            }
             selectedBatchId = batch.BatchId;
             selectedChemical = RuntimeChemicalRegistry.GetChemical(batch.ChemicalId);
             currentVesselStation = station;
@@ -786,8 +792,12 @@ namespace ChemistryLab.Desktop
                 + LabLocalization.Text(" g · purity ", " g · purity ")
                 + (batch.PurityFraction * 100f).ToString("0.0") + "%. "
                 + LabLocalization.Text(
-                    "The remainder stays in the vessel; use the sink to clear it before the next experiment.",
-                    "Remaining mixture stays in the vessel; clean up at the sink before the next experiment."));
+                    StudentMode
+                        ? "The vessel is empty and ready for another experiment."
+                        : "The remainder stays in the vessel; use the sink to clear it before the next experiment.",
+                    StudentMode
+                        ? "The vessel is empty and ready for another experiment."
+                        : "Remaining mixture stays in the vessel; clean up at the sink before the next experiment."));
             RefreshGuidance();
             audioSystem.PlaySamplePickup();
         }
@@ -4095,6 +4105,7 @@ namespace ChemistryLab.Desktop
             var originalPosition = player.transform.position;
             var originalAmount = selectedAmountGrams;
             var originalMissionComplete = missionComplete;
+            var originalStudentMode = StudentMode;
             var temporaryPath = Path.Combine(Application.temporaryCachePath,
                 "chemistry-lifecycle-smoke-" + Guid.NewGuid().ToString("N") + ".json");
             synthesizedInventory = new SynthesizedInventory(temporaryPath);
@@ -4152,6 +4163,7 @@ namespace ChemistryLab.Desktop
                 SkipReactionCamera();
                 for (var frame = 0; frame < 8 && ReactionCameraActive; frame++) yield return null;
                 var batchesBeforeCollection = synthesizedInventory.Count;
+                StudentMode = false;
                 CollectProduct(LabStation.Workbench);
                 var collected = currentOutcome;
                 var countAfterCollection = synthesizedInventory.Count;
@@ -4161,6 +4173,7 @@ namespace ChemistryLab.Desktop
                     && collected.ProductCollected && !CanCollectProduct(LabStation.Workbench)
                     && GetVesselAdditionCount(LabStation.Workbench) == 2
                     && Math.Abs(collected.UnallocatedInputGrams + collected.CollectedProductGrams - 20d) < .000001d;
+                StudentMode = originalStudentMode;
                 SelectChemical("water");
                 ToggleSampleOnPreparationSurface(LabStation.Workbench);
                 AddSelectedToVessel(LabStation.Workbench);
@@ -4180,6 +4193,7 @@ namespace ChemistryLab.Desktop
                 player.transform.position = originalPosition;
                 selectedAmountGrams = originalAmount;
                 missionComplete = originalMissionComplete;
+                StudentMode = originalStudentMode;
                 ClearSelectedChemical();
                 if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
                 RefreshOutcome(LabStation.Workbench);

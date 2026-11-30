@@ -926,6 +926,11 @@ namespace ChemistryLab.Desktop
                 + "Mouse — look    WASD — move    Shift — run    E — interact\n"
                 + "1–9 — samples    V — data    F — load / fan    R — heat\n"
                 + "Page Up / Down — temperature    F8 — dilute    SPACE — skip close-up");
+            if (DesktopLabGame.StudentMode)
+            {
+                const string studentControls = "WASD move · 1-9 chemical · F load · R heat · V inspect · Tab experiments · C clear";
+                SetNamedText("Pause Copy", studentControls, studentControls);
+            }
             SetNamedText("Main Menu Eyebrow", "CHEMISTRY SIMULATION · 3D LABORATORY", "CHEMISTRY SIMULATION · 3D LABORATORY");
             SetNamedText(
                 "Main Menu Copy",
