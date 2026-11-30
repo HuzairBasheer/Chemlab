@@ -230,7 +230,8 @@ namespace ChemistryLab.Desktop
             labSafety = new LabSafetySystem();
             RuntimeChemicalRegistry.ClearRuntime();
             synthesizedInventory = new SynthesizedInventory();
-            synthesizedInventory.Load();
+            if (StudentMode) synthesizedInventory.Clear();
+            else synthesizedInventory.Load();
             CreateHud();
             BuildWorld();
             BuildAudio();
@@ -439,6 +440,15 @@ namespace ChemistryLab.Desktop
                 legend.Append(slot + 1).Append(' ').Append(chemical == null ? "—" : chemical.Formula);
             }
             return legend.ToString();
+        }
+
+        public string QuickChemicalFormula(int slot)
+        {
+            var chemicalIds = StudentMode ? ActiveQuickChemicalIds() : QuickChemicalIds;
+            if (slot < 0 || slot >= chemicalIds.Length || string.IsNullOrEmpty(chemicalIds[slot]))
+                return "—";
+            var chemical = RuntimeChemicalRegistry.GetChemical(chemicalIds[slot]);
+            return chemical == null ? "—" : chemical.Formula;
         }
 
         public string SetDilutionVolumeStep(int direction)
@@ -821,6 +831,27 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
+            if (StudentMode)
+            {
+                lifecycle.MarkCollected();
+                additions.Clear();
+                lifecycle.Reset();
+                environment.Reset(BaselineTemperatureC, .100d);
+                selectedBatchId = null;
+                selectedChemical = null;
+                currentVesselStation = station;
+                UpdateHeldSample();
+                RefreshVesselVisual(station);
+                RefreshOutcome(station);
+                hud.SetSelectedChemical(null, selectedAmountGrams, null, 0);
+                hud.ShowVesselSection();
+                hud.ShowTransient(LabLocalization.Text(
+                    "The reaction product was cleared. Product batches are disabled in Student Mode.",
+                    "The reaction product was cleared. Product batches are disabled in Student Mode."));
+                RefreshGuidance();
+                return;
+            }
+
             var batch = synthesizedInventory.AddProduct(outcome);
             if (batch == null)
             {
@@ -1042,6 +1073,7 @@ namespace ChemistryLab.Desktop
 
         public void CycleSynthesizedBatch()
         {
+            if (StudentMode) return;
             if (synthesizedInventory == null || synthesizedInventory.Count == 0)
             {
                 hud.ShowTransient(LabLocalization.Text(

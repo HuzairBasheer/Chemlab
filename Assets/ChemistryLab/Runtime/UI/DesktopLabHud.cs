@@ -21,6 +21,8 @@ namespace ChemistryLab.Desktop
         private Text missionText;
         private Text missionBoardText;
         private Text quickSelectionText;
+        private readonly Button[] quickSlotButtons = new Button[9];
+        private int activeQuickSlot = -1;
         private Text promptText;
         private Text secondaryControlsText;
         private Text footerHintText;
@@ -591,19 +593,48 @@ namespace ChemistryLab.Desktop
 
         public void SetQuickSelection(int slot, string formula)
         {
-            if (quickSelectionText != null)
-                quickSelectionText.text = (slot + 1) + "  " + formula;
+            activeQuickSlot = slot;
+            RefreshQuickSlots();
         }
 
         public void SetQuickSelectionLegend(string legend)
         {
-            if (quickSelectionText != null) quickSelectionText.text = legend;
+            activeQuickSlot = -1;
+            RefreshQuickSlots();
         }
 
         public void RefreshQuickSelectionLegend()
         {
-            if (DesktopLabGame.StudentMode && game != null)
-                SetQuickSelectionLegend(game.QuickChemicalLegend());
+            if (DesktopLabGame.StudentMode) RefreshQuickSlots();
+        }
+
+        private void RefreshQuickSlots()
+        {
+            if (game == null) return;
+            for (var slot = 0; slot < quickSlotButtons.Length; slot++)
+            {
+                var button = quickSlotButtons[slot];
+                if (button == null) continue;
+                var label = button.GetComponentInChildren<Text>();
+                if (label != null) label.text = (slot + 1) + " " + game.QuickChemicalFormula(slot);
+                var selected = slot == activeQuickSlot;
+                var image = button.GetComponent<Image>();
+                if (image != null) image.color = selected
+                    ? new Color(0.22f, 0.16f, 0.08f, 0.90f)
+                    : new Color(0.035f, 0.055f, 0.07f, 0.55f);
+                var outline = button.GetComponent<Outline>();
+                if (outline != null) outline.effectColor = selected
+                    ? new Color(0.98f, 0.70f, 0.24f, 0.95f)
+                    : new Color(0.91f, 0.66f, 0.25f, 0.30f);
+                if (label != null)
+                {
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = 8;
+                    label.resizeTextMaxSize = 11;
+                    label.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    label.verticalOverflow = VerticalWrapMode.Truncate;
+                }
+            }
         }
 
         public void SetDilutionVolume(double millilitres)
@@ -747,6 +778,7 @@ namespace ChemistryLab.Desktop
             SynthesizedBatch batch = null,
             int inventoryCount = 0)
         {
+            if (DesktopLabGame.StudentMode) batch = null;
             if (quickSelectionText != null)
                 quickSelectionText.text = chemical == null
                     ? LabLocalization.Text("1–9  SELECT SAMPLE", "1–9  SELECT SAMPLE")
@@ -762,7 +794,11 @@ namespace ChemistryLab.Desktop
                 selectedFormulaText.color = LabTheme.UiFormula;
                 selectedFormulaText.text = "—";
                 selectedNameText.text = LabLocalization.Text("No sample in hand", "No sample in hand");
-                selectedDetailsText.text =
+                selectedDetailsText.text = DesktopLabGame.StudentMode
+                    ? LabLocalization.Text(
+                        "Go to chemical storage, aim at a bottle, and press E.",
+                        "Go to chemical storage, aim at a bottle and press E.")
+                    :
                     LabLocalization.Text(
                         "Go to chemical storage, aim at a bottle, and press E.\n\n"
                         + "SYNTHESIZED INVENTORY\n" + inventoryCount
@@ -775,7 +811,7 @@ namespace ChemistryLab.Desktop
 
             selectedFormulaText.color = LabTheme.UiFormula;
             selectedFormulaText.text = chemical.Formula;
-            selectedNameText.text = chemical.Name + " · " + chemical.PhaseLabel;
+            selectedNameText.text = DisplaySynthesizedText(chemical.Name) + " · " + chemical.PhaseLabel;
             selectedDetailsText.text =
                 LabLocalization.Text("AMOUNT\n", "AMOUNT\n")
                 + amountGrams.ToString("0.#") + LabLocalization.Text(" g  ·  [ / ] to adjust\n\n", " g  ·  [ / ] to adjust\n\n")
@@ -784,22 +820,34 @@ namespace ChemistryLab.Desktop
                 + LabLocalization.Text("DENSITY\n", "DENSITY\n") + chemical.Density + "\n\n"
                 + LabLocalization.Text("MELTING POINT\n", "MELTING POINT\n") + chemical.MeltingPoint + "\n\n"
                 + LabLocalization.Text("BOILING / DECOMPOSITION\n", "BOILING / DECOMPOSITION\n") + chemical.BoilingPoint + "\n\n"
-                + LabLocalization.Text("APPEARANCE\n", "APPEARANCE\n") + chemical.Appearance + "\n\n"
+                + LabLocalization.Text("APPEARANCE\n", "APPEARANCE\n") + DisplaySynthesizedText(chemical.Appearance) + "\n\n"
                 + LabLocalization.Text("SOLUBILITY\n", "SOLUBILITY\n") + chemical.Solubility + "\n\n"
                 + LabLocalization.Text("REACTIVITY\n", "REACTIVITY\n") + chemical.ReactivitySummary + "\n\n"
                 + LabLocalization.Text("HAZARDS\n", "HAZARDS\n") + chemical.Hazards + "\n\n"
                 + LabLocalization.Text("HANDLING\n", "HANDLING\n") + chemical.Handling + "\n\n"
                 + LabLocalization.Text("USE\n", "USE\n") + chemical.Use
-                + LabLocalization.Text("\n\nSYNTHESIZED INVENTORY\n", "\n\nSYNTHESIZED INVENTORY\n")
-                + (batch == null
-                    ? inventoryCount + LabLocalization.Text(
-                        " batch(es) · press I to select a saved batch.",
-                        " batch(es) · press I to select a saved batch.")
-                    : LabLocalization.Text("Batch ", "Batch ")
-                      + batch.BatchId.Substring(0, Mathf.Min(8, batch.BatchId.Length))
-                      + LabLocalization.Text(" · remaining ", " · remaining ") + batch.AvailableGrams.ToString("0.000") + " g"
-                      + LabLocalization.Text(" · purity ", " · purity ") + (batch.PurityFraction * 100f).ToString("0.0") + "%\n"
-                      + LabLocalization.Text("Source: ", "Source: ") + batch.SourceEquation);
+                + (DesktopLabGame.StudentMode ? string.Empty
+                    : LabLocalization.Text("\n\nSYNTHESIZED INVENTORY\n", "\n\nSYNTHESIZED INVENTORY\n")
+                      + (batch == null
+                          ? inventoryCount + LabLocalization.Text(
+                              " batch(es) · press I to select a saved batch.",
+                              " batch(es) · press I to select a saved batch.")
+                          : LabLocalization.Text("Batch ", "Batch ")
+                            + batch.BatchId.Substring(0, Mathf.Min(8, batch.BatchId.Length))
+                            + LabLocalization.Text(" · remaining ", " · remaining ") + batch.AvailableGrams.ToString("0.000") + " g"
+                            + LabLocalization.Text(" · purity ", " · purity ") + (batch.PurityFraction * 100f).ToString("0.0") + "%\n"
+                            + LabLocalization.Text("Source: ", "Source: ") + batch.SourceEquation));
+        }
+
+        private static string DisplaySynthesizedText(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return value;
+            const string productPrefix = "Sản phẩm điều chế";
+            if (value.StartsWith(productPrefix, StringComparison.Ordinal))
+                return "Synthesized product" + value.Substring(productPrefix.Length);
+            if (string.Equals(value, "Khí vừa điều chế", StringComparison.Ordinal))
+                return "Newly synthesized gas";
+            return value;
         }
 
         public void SetSelectedElement(PeriodicElementDefinition element)
@@ -1489,6 +1537,7 @@ namespace ChemistryLab.Desktop
             CreateDebugPanel(canvasObject.transform);
             CreateCrosshair(canvasObject.transform);
             CreateFooter(canvasObject.transform);
+            CreateQuickSlotStrip(canvasObject.transform);
             CreateTouchControls(canvasObject.transform);
             CreateTitrationPanels(canvasObject.transform);
             CreateInspector(canvasObject.transform);
@@ -1740,6 +1789,37 @@ namespace ChemistryLab.Desktop
             {
                 hint.text += " · F8 " + game.SelectedDilutionMillilitres.ToString("0") + " mL [ / ]";
             }
+        }
+
+        private void CreateQuickSlotStrip(Transform parent)
+        {
+            var strip = CreatePanel(
+                "Quick Slot Strip",
+                parent,
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(-272f, 50f),
+                new Vector2(272f, 92f),
+                Color.clear);
+            strip.GetComponent<Image>().raycastTarget = false;
+
+            for (var slot = 0; slot < quickSlotButtons.Length; slot++)
+            {
+                var index = slot;
+                quickSlotButtons[slot] = CreateButton(
+                    "Quick Slot " + (slot + 1),
+                    strip.transform,
+                    (slot + 1) + " —",
+                    new Vector2(2f + slot * 60f, 3f),
+                    new Vector2(58f + slot * 60f, 39f),
+                    () => { if (game != null) game.SelectQuickChemical(index); });
+                SetTouchTarget(quickSlotButtons[slot],
+                    new Vector2(2f + slot * 60f, 3f), new Vector2(58f + slot * 60f, 39f));
+            }
+
+            SetCompactTouchStyle(quickSlotButtons);
+            RefreshQuickSlots();
         }
 
         private void CreateMissionBoard(Transform parent)
@@ -2074,7 +2154,7 @@ namespace ChemistryLab.Desktop
 
             moveTouchZone = movePadArea.AddComponent<LabTouchZone>();
             moveTouchZone.Initialise(TouchZoneMode.Movement, moveKnob.GetComponent<RectTransform>());
-            moveBasePlate.SetActive(Input.touchSupported);
+            moveBasePlate.SetActive(Application.isMobilePlatform);
 
             // Right Look Pad (swiping outside buttons rotates camera)
             var lookPadArea = CreatePanel(
@@ -2346,7 +2426,7 @@ namespace ChemistryLab.Desktop
 
             selectedSection = new GameObject("Chemical Section", typeof(RectTransform));
             selectedSection.transform.SetParent(inspectorPanel.transform, false);
-            Stretch(selectedSection.GetComponent<RectTransform>(), new Vector2(0f, 0f), Vector2.one, new Vector2(18f, 70f), new Vector2(-18f, -84f));
+            Stretch(selectedSection.GetComponent<RectTransform>(), new Vector2(0f, 0f), Vector2.one, new Vector2(18f, 106f), new Vector2(-18f, -84f));
 
             selectedFormulaText = CreateText(
                 "Chemical Formula",
@@ -2392,7 +2472,7 @@ namespace ChemistryLab.Desktop
 
             vesselSection = new GameObject("Vessel Section", typeof(RectTransform));
             vesselSection.transform.SetParent(inspectorPanel.transform, false);
-            Stretch(vesselSection.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, new Vector2(18f, 70f), new Vector2(-18f, -84f));
+            Stretch(vesselSection.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, new Vector2(18f, 106f), new Vector2(-18f, -84f));
 
             vesselTitleText = CreateText(
                 "Vessel Title",
@@ -2446,7 +2526,7 @@ namespace ChemistryLab.Desktop
                 new Vector2(1f, 0f),
                 new Vector2(0f, 0f),
                 new Vector2(0f, 0f),
-                new Vector2(0f, 62f),
+                new Vector2(0f, 98f),
                 LabTheme.UiCardHeader);
             CreatePanel(
                 "Inspector Actions Rule",
@@ -2462,52 +2542,69 @@ namespace ChemistryLab.Desktop
                 "Inspector Heat Button",
                 inspectorActions.transform,
                 "+25°C",
-                new Vector2(8f, 7f),
-                new Vector2(68f, 53f),
+                new Vector2(8f, 4f),
+                new Vector2(132f, 42f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchTemperatureStep(1f); });
 
             inspectorCoolButton = CreateButton(
                 "Inspector Cool Button",
                 inspectorActions.transform,
                 "-25°C",
-                new Vector2(72f, 7f),
-                new Vector2(132f, 53f),
+                new Vector2(142f, 4f),
+                new Vector2(266f, 42f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchTemperatureStep(-1f); });
 
             inspectorDiluteButton = CreateButton(
                 "Inspector Dilute Button",
                 inspectorActions.transform,
                 "DILUTE 50 mL",
-                new Vector2(136f, 7f),
-                new Vector2(222f, 53f),
+                new Vector2(276f, 4f),
+                new Vector2(406f, 42f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchDilute(); });
 
             inspectorCollectButton = CreateButton(
                 "Inspector Collect Button",
                 inspectorActions.transform,
                 "COLLECT",
-                new Vector2(226f, 7f),
-                new Vector2(276f, 53f),
+                new Vector2(8f, 52f),
+                new Vector2(132f, 90f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchCollect(); });
 
             inspectorPutAwayButton = CreateButton(
                 "Inspector Put Away Button",
                 inspectorActions.transform,
                 "PUT AWAY",
-                new Vector2(280f, 7f),
-                new Vector2(344f, 53f),
+                new Vector2(142f, 52f),
+                new Vector2(266f, 90f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchPutAway(); });
 
             inspectorInventoryButton = CreateButton(
                 "Inspector Inventory Button",
                 inspectorActions.transform,
                 "KHO",
-                new Vector2(348f, 7f),
-                new Vector2(406f, 53f),
+                new Vector2(276f, 52f),
+                new Vector2(406f, 90f),
                 () => { if (game != null && game.Player != null) game.Player.DispatchInventory(); });
             inspectorInventoryButton.gameObject.SetActive(!DesktopLabGame.StudentMode);
+            FitInspectorAction(inspectorHeatButton);
+            FitInspectorAction(inspectorCoolButton);
+            FitInspectorAction(inspectorDiluteButton);
+            FitInspectorAction(inspectorCollectButton);
+            FitInspectorAction(inspectorPutAwayButton);
+            FitInspectorAction(inspectorInventoryButton);
 
             ShowChemicalSection();
+        }
+
+        private static void FitInspectorAction(Button button)
+        {
+            var label = button == null ? null : button.GetComponentInChildren<Text>();
+            if (label == null) return;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 9;
+            label.resizeTextMaxSize = 12;
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
         }
 
         private void CreatePauseOverlay(Transform parent)

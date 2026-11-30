@@ -620,6 +620,7 @@ namespace ChemistryLab.Desktop
 
         public void DispatchInventory()
         {
+            if (DesktopLabGame.StudentMode) return;
             if (!CanUseGameplayActions) return;
             if (game != null)
             {

@@ -423,6 +423,22 @@ namespace ChemistryLab.Desktop
             }
         }
 
+        public void Clear()
+        {
+            for (var index = 0; index < batches.Count; index++)
+                DynamicReactionEngine.UnregisterGeneratedSpecies(batches[index].ChemicalId);
+            batches.Clear();
+            RuntimeChemicalRegistry.ClearRuntime();
+            try
+            {
+                if (File.Exists(savePath)) File.Delete(savePath);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("Could not clear saved synthesized inventory: " + exception.Message);
+            }
+        }
+
         public SynthesizedBatch AddProduct(ReactionOutcome outcome)
         {
             if (outcome == null
