@@ -419,13 +419,13 @@ namespace ChemistryLab.Desktop
                   + "     CREDITS  " + state.Credits + "\n"
                   + "RESPIRATOR  " + (state.RespiratorEquipped ? "WORN" : state.RespiratorOwned ? "REMOVED" : "NOT OWNED")
                   + "     GAS TRAP  " + (state.GasTrapConnected ? "CONNECTED" : "DISCONNECTED") + "\n"
-                  + "HOOD FAN  " + (state.FumeHoodFanOn ? "ON" : "OFF") + "\n"
+                  + "EXHAUST  " + (state.FumeHoodFanOn ? "ON" : "OFF") + "\n"
                   + (incident == null ? "No incident recorded." : "Safety incident · review the warning and controls.")
                 : "HEALTH  " + state.Health.ToString("0.0") + " / 100"
                   + "     CREDITS  " + state.Credits + "\n"
                   + "RESPIRATOR  " + (state.RespiratorEquipped ? "WORN" : state.RespiratorOwned ? "REMOVED" : "NOT OWNED")
                   + "     GAS TRAP  " + (state.GasTrapConnected ? "CONNECTED" : "DISCONNECTED") + "\n"
-                  + "HOOD FAN  " + (state.FumeHoodFanOn ? "ON" : "OFF") + "\n"
+                  + "EXHAUST  " + (state.FumeHoodFanOn ? "ON" : "OFF") + "\n"
                   + (incident == null ? "No incident recorded." : incident.Title + " · " + incident.Message);
             playerSafetyText.color = warning ? LabTheme.UiHazard : LabTheme.UiTextDim;
 
@@ -1291,8 +1291,8 @@ namespace ChemistryLab.Desktop
                 builder.Append(LabLocalization.Text("%\n\nCOLLECT PRODUCT\n", "%\n\nCOLLECT PRODUCT\n"));
                 builder.Append(outcome.ProductCollected ? LabLocalization.Text("Already collected; cleanup required.", "Already collected; cleanup required.") : outcome.Effect == ReactionEffect.Gas
                     ? LabLocalization.Text(
-                        "C · requires the fume hood and connected gas trap",
-                        "C · requires fume hood + connected gas trap")
+                        "C · requires the spectroscopy bay and connected gas trap",
+                        "C · requires the spectroscopy bay + connected gas trap")
                     : LabLocalization.Text(
                         "C or press E at the vessel with empty hands",
                         "C or press E at the vessel with empty hands"));
@@ -3465,7 +3465,7 @@ namespace ChemistryLab.Desktop
                 case ReactionEffect.Precipitate:
                     return "A solid precipitate forms. Observe the product colour and settling.";
                 case ReactionEffect.Gas:
-                    return "Gas is released. Keep the vessel in the fume hood and use the gas trap.";
+                    return "Gas is released. Keep the vessel in the extraction bay and use the gas trap.";
                 case ReactionEffect.Heat:
                     return "The mixture changes temperature as the reaction proceeds.";
                 case ReactionEffect.Colour:

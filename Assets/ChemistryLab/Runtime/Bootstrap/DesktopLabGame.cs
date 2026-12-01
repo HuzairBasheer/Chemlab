@@ -826,8 +826,8 @@ namespace ChemistryLab.Desktop
             {
                 hud.ShowTransient(
                     LabLocalization.Text(
-                        "Gas products can only be collected in the fume hood with the fan on and the gas trap connected. Aim at the switch and press F or E.",
-                        "Gas collection requires the fume hood fan on and gas trap connected. Aim at each control and press F or E."),
+                        "Gas products require the extraction fan and isolation trap. Aim at both controls and press F or E.",
+                        "Gas collection requires the extraction fan and isolation trap. Aim at both controls and press F or E."),
                     true);
                 audioSystem.PlayHazardAlarm();
                 return;
@@ -1615,9 +1615,9 @@ namespace ChemistryLab.Desktop
             var enabled = labSafety.ToggleFumeHoodFan();
             hud.SetSafetySystem(labSafety);
             hud.ShowTransient(enabled
-                ? LabLocalization.Text("Fume hood fan is on.", "Fume hood fan is on.")
-                : LabLocalization.Text("Fume hood fan is off. Hazardous gas will not be captured.",
-                    "Fume hood fan is off. Hazardous gas will not be captured."), !enabled);
+                ? LabLocalization.Text("Extraction fan is on.", "Extraction fan is on.")
+                : LabLocalization.Text("Extraction fan is off. Hazardous gas will not be captured.",
+                    "Extraction fan is off. Hazardous gas will not be captured."), !enabled);
             if (enabled) audioSystem.PlayUiClick();
             else audioSystem.PlayHazardAlarm();
         }
@@ -1661,7 +1661,7 @@ namespace ChemistryLab.Desktop
             switch (station)
             {
                 case LabStation.FumeHood:
-                    return LabLocalization.Text("Fume hood", "Fume hood");
+                    return LabLocalization.Text("Spectroscopy bay", "Spectroscopy bay");
                 case LabStation.Sink:
                     return LabLocalization.Text("Wash station", "Wash station");
                 case LabStation.Storage:
@@ -1756,7 +1756,7 @@ namespace ChemistryLab.Desktop
             ConfigureEnvironment();
             BuildRoomShell();
             BuildCentralWorkbench();
-            BuildFumeHood();
+            BuildSpectroscopyBay();
             BuildChemicalStorage(-1);
             BuildChemicalStorage(1);
             BuildAnalysisBench();
@@ -1974,100 +1974,180 @@ namespace ChemistryLab.Desktop
                 0.006f);
         }
 
-        private void BuildFumeHood()
+        private void BuildSpectroscopyBay()
         {
-            var hood = new GameObject("Fume Hood").transform;
-            hood.SetParent(worldRoot, false);
-            var frame = GetMaterial("Graphite", LabTheme.Graphite, 0.36f, 0.42f);
-            var interior = GetMaterial("HoodInterior", LabTheme.GraphiteRaised, 0.12f, 0.28f);
-            var glass = GetMaterial("HoodGlass", LabTheme.WithAlpha(LabTheme.Glass, 0.28f), 0f, 0.88f, true);
+            var bay = new GameObject("Spectroscopy Bay").transform;
+            bay.SetParent(worldRoot, false);
+            var frame = GetMaterial("SpectroscopyFrame", LabTheme.GraphiteRaised, .38f, .46f);
+            var top = GetMaterial("SpectroscopyBenchTop", LabTheme.BenchTop, .05f, .48f);
+            var panel = GetMaterial("SpectroscopyPanel", new Color(.025f, .045f, .052f), .08f, .3f);
+            var screen = GetMaterial("SpectroscopyScreen", new Color(.015f, .035f, .04f), .06f, .24f);
+            var steel = GetMaterial("SpectroscopySteel", LabTheme.Steel, .72f, .58f);
+            var glass = GetMaterial("SpectroscopyGlass", LabTheme.WithAlpha(LabTheme.Glass, .34f), 0f, .82f, true);
 
-            CreatePrimitive(
-                PrimitiveType.Cube,
-                "Hood Back",
-                hood,
-                new Vector3(0f, 1.87f, -5.35f),
-                new Vector3(4.3f, 1.82f, 0.38f),
-                interior,
-                true);
-            CreatePrimitive(
-                PrimitiveType.Cube,
-                "Hood Header",
-                hood,
-                new Vector3(0f, 3.08f, -4.78f),
-                new Vector3(4.5f, 0.46f, 1.5f),
-                frame,
-                true);
-            CreatePrimitive(
-                PrimitiveType.Cube,
-                "Hood Base",
-                hood,
-                new Vector3(0f, 0.92f, -4.65f),
-                new Vector3(4.5f, 0.18f, 1.75f),
-                GetMaterial("Bench", LabTheme.Bench, 0.08f, 0.44f),
-                true);
-            CreatePrimitive(
-                PrimitiveType.Cube,
-                "Hood Sash",
-                hood,
-                new Vector3(0f, 2.08f, -4.15f),
-                new Vector3(3.95f, 1.12f, 0.06f),
-                glass,
-                false);
-            CreatePrimitive(
-                PrimitiveType.Cube,
-                "Hood Left",
-                hood,
-                new Vector3(-2.1f, 1.98f, -4.65f),
-                new Vector3(0.22f, 2.16f, 1.75f),
-                frame,
-                true);
-            CreatePrimitive(
-                PrimitiveType.Cube,
-                "Hood Right",
-                hood,
-                new Vector3(2.1f, 1.98f, -4.65f),
-                new Vector3(0.22f, 2.16f, 1.75f),
-                frame,
-                true);
+            CreatePrimitive(PrimitiveType.Cube, "Wide Spectroscopy Counter", bay,
+                new Vector3(0f, .92f, -4.65f), new Vector3(4.5f, .18f, 1.75f), top, true);
+            foreach (var x in new[] { -1.42f, 1.42f })
+            {
+                CreatePrimitive(PrimitiveType.Cube, "Spectroscopy Cabinet", bay,
+                    new Vector3(x, .45f, -4.58f), new Vector3(1.05f, .78f, 1.28f), frame, true);
+                CreatePrimitive(PrimitiveType.Cube, "Cabinet Drawer", bay,
+                    new Vector3(x, .67f, -3.925f), new Vector3(.94f, .24f, .025f), steel, false);
+                CreatePrimitive(PrimitiveType.Cube, "Drawer Pull", bay,
+                    new Vector3(x, .67f, -3.90f), new Vector3(.26f, .025f, .025f), frame, false);
+            }
 
-            BuildVessel(hood, LabStation.FumeHood, new Vector3(0f, 1.02f, -4.62f));
-            BuildSamplePreparationSurface(
-                hood,
-                LabStation.FumeHood,
-                new Vector3(-1.18f, 1.025f, -4.62f));
-            var gasWashTrain = ProceduralLabPropFactory.CreateGasWashTrain(
-                hood,
-                new Vector3(1.25f, 1.02f, -4.62f),
-                frame,
-                glass,
-                GetMaterial("GasTubing", LabTheme.WithAlpha(LabTheme.Glass, 0.72f), 0f, 0.76f, true),
-                GetMaterial("ScrubberLiquid", LabTheme.WithAlpha(LabTheme.Safe, 0.76f), 0f, 0.64f, true));
-            var gasTrapFocus = CreatePrimitive(
-                PrimitiveType.Cube,
-                "Gas Wash Focus",
-                gasWashTrain.transform,
-                new Vector3(0f, 0.035f, 0.17f),
-                new Vector3(0.84f, 0.025f, 0.04f),
-                GetMaterial("Focus", LabTheme.Focus, 0f, 0.66f),
-                false);
-            gasTrapStation = gasWashTrain.AddComponent<GasTrapInteractable>();
+            BuildVessel(bay, LabStation.FumeHood, new Vector3(0f, 1.02f, -4.62f));
+            BuildSamplePreparationSurface(bay, LabStation.FumeHood, new Vector3(-1.18f, 1.025f, -4.62f));
+
+            // A wall-backed display faces the room; the mount and opaque backing hide its rear face.
+            CreatePrimitive(PrimitiveType.Cube, "Spectroscopy Wall Mount", bay,
+                new Vector3(0f, 2.43f, -5.79f), new Vector3(4.35f, 1.78f, .10f), frame, true);
+            CreatePrimitive(PrimitiveType.Cube, "Display Housing", bay,
+                new Vector3(0f, 2.43f, -5.65f), new Vector3(4.18f, 1.66f, .20f), frame, false);
+            CreatePrimitive(PrimitiveType.Cube, "Front-Facing Graph Screen", bay,
+                new Vector3(0f, 2.43f, -5.538f), new Vector3(4.04f, 1.53f, .018f), screen, false);
+            var instrumentFont = Font.CreateDynamicFontFromOSFont("Arial", 44);
+            var instrumentLabelRotation = Quaternion.Euler(0f, 180f, 0f);
+            var display = CreateWorldLabel("EXP 8 / 9 · AIM AT A LABELED SAMPLE · PRESS E", bay,
+                new Vector3(0f, 2.94f, -5.52f), instrumentLabelRotation, new Color(.72f, .96f, .93f), .032f);
+            display.font = instrumentFont;
+            display.fontSize = 34;
+            display.GetComponent<MeshRenderer>().sharedMaterial = instrumentFont.material;
+            CreateWorldLabel("SPECTROSCOPY · ABSORBANCE GRAPH", bay,
+                new Vector3(0f, 3.12f, -5.50f), instrumentLabelRotation, LabTheme.GraphiteInk, .021f);
+            var chart = new GameObject("Large Live Absorbance Graph").transform;
+            chart.SetParent(bay, false);
+            chart.localPosition = new Vector3(0f, 2.36f, -5.516f);
+            chart.localScale = new Vector3(3.6f, 2.55f, 1f);
+            var yAxisLabel = CreateWorldLabel("A", bay,
+                new Vector3(-1.48f, 2.37f, -5.51f), instrumentLabelRotation, Color.white, .032f);
+            yAxisLabel.font = instrumentFont;
+            yAxisLabel.fontSize = 34;
+            yAxisLabel.GetComponent<MeshRenderer>().sharedMaterial = instrumentFont.material;
+            var xAxisLabel = CreateWorldLabel("c (M)", bay,
+                new Vector3(0f, 1.75f, -5.51f), instrumentLabelRotation, Color.white, .032f);
+            xAxisLabel.font = instrumentFont;
+            xAxisLabel.fontSize = 34;
+            xAxisLabel.GetComponent<MeshRenderer>().sharedMaterial = instrumentFont.material;
+            var xMinLabel = CreateWorldLabel("0", bay,
+                new Vector3(-1.25f, 1.83f, -5.51f), instrumentLabelRotation, Color.white, .026f);
+            var xMaxLabel = CreateWorldLabel(".0005", bay,
+                new Vector3(1.30f, 1.83f, -5.51f), instrumentLabelRotation, Color.white, .026f);
+            var yMaxLabel = CreateWorldLabel("1.3", bay,
+                new Vector3(-1.48f, 2.66f, -5.51f), instrumentLabelRotation, Color.white, .026f);
+            foreach (var axisValue in new[] { xMinLabel, xMaxLabel, yMaxLabel })
+            {
+                axisValue.font = instrumentFont;
+                axisValue.fontSize = 30;
+                axisValue.GetComponent<MeshRenderer>().sharedMaterial = instrumentFont.material;
+            }
+
+            var chassis = GetMaterial("UVVisChassis", LabTheme.GraphiteRaised, .3f, .5f);
+            var optics = GetMaterial("UVVisOptics", LabTheme.SteelDark, .62f, .56f);
+            var sample = GetMaterial("UVVisSample", new Color(.58f, .10f, .78f, .78f), 0f, .52f, true);
+            var axes = GetMaterial("SpectrometerGrid", new Color(.46f, .70f, .70f), 0f, .24f);
+            var trace = GetMaterial("SpectrometerTrace", new Color(.30f, 1f, .88f), 0f, .52f);
+            var point = GetMaterial("SpectrometerPoint", LabTheme.UiAccent, 0f, .4f);
+            var fit = GetMaterial("SpectrometerFit", LabTheme.Accent, 0f, .45f);
+            CreatePrimitive(PrimitiveType.Cube, "UV-Vis Optical Chassis", bay,
+                new Vector3(1.08f, 1.13f, -4.70f), new Vector3(1.48f, .22f, .86f), chassis, true);
+            CreatePrimitive(PrimitiveType.Cube, "Optical Rail", bay,
+                new Vector3(1.08f, 1.265f, -4.70f), new Vector3(1.28f, .035f, .16f), steel, false);
+            CreatePrimitive(PrimitiveType.Cube, "Lamp Housing", bay,
+                new Vector3(.48f, 1.39f, -4.70f), new Vector3(.22f, .24f, .27f), optics, false);
+            CreatePrimitive(PrimitiveType.Cube, "Detector Housing", bay,
+                new Vector3(1.68f, 1.39f, -4.70f), new Vector3(.22f, .24f, .27f), optics, false);
+            CreatePrimitive(PrimitiveType.Cube, "Rectangular Quartz Cuvette", bay,
+                new Vector3(1.08f, 1.405f, -4.70f), new Vector3(.105f, .22f, .085f), glass, false);
+            var cuvetteLiquid = CreatePrimitive(PrimitiveType.Cube, "Cuvette Sample Liquid", bay,
+                new Vector3(1.08f, 1.37f, -4.651f), new Vector3(.071f, .12f, .012f), sample, false);
+            var scanBeam = CreatePrimitive(PrimitiveType.Cube, "Optical Scan Beam", bay,
+                new Vector3(1.08f, 1.405f, -4.64f), new Vector3(.95f, .018f, .018f),
+                GetMaterial("OpticalBeam", new Color(.35f, .92f, .82f, .9f), 0f, .3f, true), false);
+            var beamRenderer = scanBeam.GetComponent<Renderer>();
+            beamRenderer.enabled = false;
+            var wavelengthKnob = CreatePrimitive(PrimitiveType.Cylinder, "Wavelength Dial", bay,
+                new Vector3(1.78f, 1.12f, -4.18f), new Vector3(.11f, .035f, .11f), steel, false).transform;
+
+            var sampleProps = new GameObject[7];
+            for (var i = 0; i < 5; i++)
+            {
+                var x = .34f + i * .34f;
+                var standardCuvette = CreatePrimitive(PrimitiveType.Cube, "Standard " + (i + 1) + " · KMnO4", bay,
+                    new Vector3(x, 1.17f, -4.12f), new Vector3(.075f, .16f, .07f), glass, true);
+                sampleProps[i] = standardCuvette;
+                var strength = (i + 1) / 5f;
+                CreatePrimitive(PrimitiveType.Cube, "KMnO4 Standard " + (i + 1), bay,
+                    new Vector3(x, 1.09f + .04f * strength, -4.078f), new Vector3(.048f, .08f * strength, .012f),
+                    GetMaterial("KMnO4Standard" + i, Color.Lerp(new Color(.77f, .55f, .84f, .64f), new Color(.45f, .08f, .65f, .85f), strength), 0f, .5f, true), false);
+                CreateWorldLabel(((i + 1) * .1f).ToString("F1") + " mM", bay,
+                    new Vector3(x, 1.065f, -4.025f), instrumentLabelRotation, LabTheme.GraphiteInk, .015f);
+            }
+
+            sampleProps[5] = CreatePrimitive(PrimitiveType.Cube, "Unknown KMnO4 Sample", bay,
+                new Vector3(2.02f, 1.16f, -4.30f), new Vector3(.075f, .16f, .07f), glass, true);
+            CreatePrimitive(PrimitiveType.Cube, "Unknown KMnO4 Liquid", bay,
+                new Vector3(2.02f, 1.12f, -4.258f), new Vector3(.048f, .08f, .012f), sample, false);
+            CreateWorldLabel("UNKNOWN", bay, new Vector3(2.02f, 1.065f, -4.245f), instrumentLabelRotation, LabTheme.GraphiteInk, .012f);
+            sampleProps[6] = CreatePrimitive(PrimitiveType.Cube, "CuSO4 UV Vis Sample", bay,
+                new Vector3(2.02f, 1.16f, -4.00f), new Vector3(.075f, .16f, .07f), glass, true);
+            CreatePrimitive(PrimitiveType.Cube, "CuSO4 Sample Liquid", bay,
+                new Vector3(2.02f, 1.12f, -3.958f), new Vector3(.048f, .08f, .012f),
+                GetMaterial("CopperSulfateSample", new Color(.08f, .38f, .90f, .82f), 0f, .5f, true), false);
+            CreateWorldLabel("CuSO4", bay, new Vector3(2.02f, 1.065f, -3.945f), instrumentLabelRotation, LabTheme.GraphiteInk, .012f);
+
+            var gasControl = new GameObject("Gas Trap Control").transform;
+            gasControl.SetParent(bay, false);
+            gasControl.localPosition = new Vector3(-1.96f, 1.24f, -4.02f);
+            var gasCollider = gasControl.gameObject.AddComponent<BoxCollider>();
+            gasCollider.size = new Vector3(.26f, .22f, .18f);
+            CreatePrimitive(PrimitiveType.Cube, "Trap Button", gasControl,
+                Vector3.zero, new Vector3(.18f, .12f, .06f), GetMaterial("TrapButton", LabTheme.Safe, .12f, .4f), false);
+            var gasTrapFocus = CreatePrimitive(PrimitiveType.Cube, "Trap Focus", gasControl,
+                new Vector3(0f, -.09f, -.015f), new Vector3(.19f, .018f, .018f), GetMaterial("Focus", LabTheme.Focus, 0f, .66f), false);
+            gasTrapStation = gasControl.gameObject.AddComponent<GasTrapInteractable>();
             gasTrapStation.Initialise(this, gasTrapFocus);
-            var fanSwitch = CreatePrimitive(PrimitiveType.Cube, "Fume Hood Fan Switch", hood,
-                new Vector3(1.76f, 1.50f, -3.76f), new Vector3(0.28f, 0.18f, 0.12f),
-                GetMaterial("HoodFanSwitch", LabTheme.GraphiteRaised, 0.18f, 0.48f), true);
-            var fanLight = CreatePrimitive(PrimitiveType.Cube, "Fan Switch Focus", fanSwitch.transform,
-                new Vector3(0f, 0.04f, -0.07f), new Vector3(0.16f, 0.025f, 0.02f),
-                GetMaterial("Focus", LabTheme.Focus, 0f, 0.66f), false);
-            fanSwitch.AddComponent<HoodVentilationInteractable>().Initialise(this, fanLight);
+            CreateWorldLabel("TRAP · E", bay, new Vector3(-1.96f, 1.42f, -4.01f), instrumentLabelRotation, LabTheme.GraphiteInk, .012f);
+
+            var fanControl = new GameObject("Extraction Fan Control").transform;
+            fanControl.SetParent(bay, false);
+            fanControl.localPosition = new Vector3(-1.58f, 1.24f, -4.02f);
+            var fanCollider = fanControl.gameObject.AddComponent<BoxCollider>();
+            fanCollider.size = new Vector3(.26f, .22f, .18f);
+            CreatePrimitive(PrimitiveType.Cube, "Fan Button", fanControl,
+                Vector3.zero, new Vector3(.18f, .12f, .06f), GetMaterial("FanButton", LabTheme.UiAccent, .12f, .4f), false);
+            var fanFocus = CreatePrimitive(PrimitiveType.Cube, "Fan Focus", fanControl,
+                new Vector3(0f, -.09f, -.015f), new Vector3(.19f, .018f, .018f), GetMaterial("Focus", LabTheme.Focus, 0f, .66f), false);
+            fanControl.gameObject.AddComponent<HoodVentilationInteractable>().Initialise(this, fanFocus);
+            CreateWorldLabel("FAN · E", bay, new Vector3(-1.58f, 1.42f, -4.01f), instrumentLabelRotation, LabTheme.GraphiteInk, .012f);
+
+            var interaction = new GameObject("Spectrometer Interaction");
+            interaction.transform.SetParent(bay, false);
+            interaction.transform.localPosition = new Vector3(0f, 2.42f, -5.30f);
+            var collider = interaction.AddComponent<BoxCollider>();
+            collider.size = new Vector3(4.05f, 1.52f, .24f);
+            var focus = CreatePrimitive(PrimitiveType.Cube, "Spectrometer Focus", interaction.transform,
+                new Vector3(0f, -.82f, .1f), new Vector3(3.7f, .035f, .035f), GetMaterial("Focus", LabTheme.Focus, 0f, .66f), false);
+            var interactable = interaction.AddComponent<AnalysisInteractable>();
+            interactable.Initialise(this, focus);
+            interactable.spectrophotometer = interaction.AddComponent<VirtualSpectrophotometer>();
+            interactable.spectrophotometer.Initialise(display, xAxisLabel, xMinLabel, xMaxLabel, yMaxLabel, wavelengthKnob, chart,
+                beamRenderer, cuvetteLiquid.GetComponent<Renderer>(), axes, trace, point, fit);
+            for (var i = 0; i < 5; i++)
+            {
+                var standard = sampleProps[i].AddComponent<SpectrometerSampleInteractable>();
+                standard.Initialise(this);
+                standard.Configure(interactable.spectrophotometer, (i + 1) * .0001d, i + 1, false, false,
+                    "Standard " + (i + 1) + " · " + ((i + 1) * .1f).ToString("F1") + " mM");
+            }
+            var unknownSample = sampleProps[5].AddComponent<SpectrometerSampleInteractable>();
+            unknownSample.Initialise(this);
+            unknownSample.Configure(interactable.spectrophotometer, .0003d, 0, true, false, "Unknown KMnO4");
+            var copperSample = sampleProps[6].AddComponent<SpectrometerSampleInteractable>();
+            copperSample.Initialise(this);
+            copperSample.Configure(interactable.spectrophotometer, .1d, 0, false, true, "CuSO4 sample");
             proceduralReferencePropCount++;
-            CreateWorldLabel(
-                LabLocalization.Text("FUME HOOD · GAS / VAPOUR", "FUME HOOD · GAS / VAPOUR"),
-                hood,
-                new Vector3(0f, 3.12f, -4.0f),
-                Quaternion.Euler(0f, 180f, 0f),
-                LabTheme.GraphiteInk,
-                0.04f);
         }
 
         private void BuildChemicalStorage(int side)
@@ -2648,7 +2728,7 @@ namespace ChemistryLab.Desktop
 
         private void BuildVessel(Transform parent, LabStation station, Vector3 worldPosition)
         {
-            var vessel = new GameObject(station == LabStation.FumeHood ? "Fume Hood Vessel" : "Workbench Vessel");
+            var vessel = new GameObject(station == LabStation.FumeHood ? "Spectroscopy Bay Vessel" : "Workbench Vessel");
             vessel.transform.SetParent(parent, false);
             vessel.transform.position = worldPosition;
             var collider = vessel.AddComponent<BoxCollider>();
@@ -2761,7 +2841,7 @@ namespace ChemistryLab.Desktop
         {
             var root = new GameObject(
                 station == LabStation.FumeHood
-                    ? "Fume Hood Sample Preparation Tray"
+                    ? "Spectroscopy Bay Sample Preparation Tray"
                     : "Workbench Sample Preparation Tray");
             root.transform.SetParent(parent, false);
             root.transform.position = worldPosition;
@@ -3616,7 +3696,7 @@ namespace ChemistryLab.Desktop
             {
                 hud.ShowTransient(
                     "Cannot " + operation
-                    + " remotely. Stand beside a vessel on the bench or in the fume hood.",
+                    + " remotely. Stand beside a vessel on the bench or in the spectroscopy bay.",
                     true);
             }
 

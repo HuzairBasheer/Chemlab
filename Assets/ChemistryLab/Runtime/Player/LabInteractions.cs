@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ChemistryLab.Desktop
@@ -295,22 +296,637 @@ namespace ChemistryLab.Desktop
 
     public sealed class AnalysisInteractable : LabInteractable
     {
+        public VirtualSpectrophotometer spectrophotometer;
+
         public override string Prompt
         {
             get
             {
+                if (spectrophotometer != null && spectrophotometer.SupportsSelectedExperiment)
+                {
+                    return spectrophotometer.Prompt;
+                }
+
                 return LabLocalization.Text(
                     "E · Open physical and chemical data",
                     "E · Open physical and chemical data");
             }
         }
 
+        public override void SetFocused(bool focused)
+        {
+            base.SetFocused(focused);
+            if (spectrophotometer != null) spectrophotometer.SetFocused(focused);
+        }
+
         public override void Interact()
         {
+            if (spectrophotometer != null && spectrophotometer.SupportsSelectedExperiment)
+            {
+                spectrophotometer.Measure();
+                return;
+            }
+
             if (Game != null)
             {
                 Game.ToggleInspector(true);
             }
+        }
+    }
+
+    public sealed class SpectrometerSampleInteractable : LabInteractable
+    {
+        private VirtualSpectrophotometer instrument;
+        private double concentration;
+        private int standardNumber;
+        private bool unknown;
+        private bool copper;
+        private string sampleLabel;
+
+        public override string Prompt
+        {
+            get
+            {
+                var guide = ExperimentGuides.Selected;
+                if (guide != null && guide.id == "exp-08-beer-lambert")
+                    return LabLocalization.Text("E · Load and measure " + sampleLabel, "E · Load and measure " + sampleLabel);
+                if (guide != null && guide.id == "exp-09-uvvis")
+                    return LabLocalization.Text("E · Load " + sampleLabel + " · then E on instrument to record", "E · Load " + sampleLabel + " · then E on instrument to record");
+                return LabLocalization.Text("Select experiment 8 or 9 first", "Select experiment 8 or 9 first");
+            }
+        }
+
+        public void Configure(VirtualSpectrophotometer target, double molarity, int standard, bool isUnknown, bool isCopper, string label)
+        {
+            instrument = target;
+            concentration = molarity;
+            standardNumber = standard;
+            unknown = isUnknown;
+            copper = isCopper;
+            sampleLabel = label;
+        }
+
+        public override void Interact()
+        {
+            if (instrument == null || !instrument.SupportsSelectedExperiment) return;
+            var guide = ExperimentGuides.Selected;
+            if (guide.id == "exp-08-beer-lambert")
+            {
+                if (unknown) instrument.LoadBeerLambertUnknown();
+                else instrument.LoadBeerLambertStandard(concentration, standardNumber);
+                return;
+            }
+            instrument.LoadSpectrumSample(copper, concentration);
+        }
+    }
+
+    public sealed class VirtualSpectrophotometer : MonoBehaviour
+    {
+        private TextMesh display;
+        private TextMesh xAxisLabel;
+        private TextMesh xMinLabel;
+        private TextMesh xMaxLabel;
+        private TextMesh yMaxLabel;
+        private Transform wavelengthKnob;
+        private Transform graphRoot;
+        private Renderer beam;
+        private Renderer cuvette;
+        private Quaternion targetWavelengthRotation = Quaternion.identity;
+        private Material axisMaterial;
+        private Material plotMaterial;
+        private Material pointMaterial;
+        private Material fitMaterial;
+        private int standardCount;
+        private int standardReadings;
+        private double unknownConcentration;
+        private double slope;
+        private double intercept;
+        private double fitR2;
+        private float scanTime;
+        private bool measureCopper;
+        private int concentrationStep = 4;
+        private bool focused;
+        private bool unknownShown;
+        private bool unknownSelected;
+        private double selectedStandardConcentration = .0001d;
+        private int selectedStandardNumber = 1;
+        private float wavelengthNm = 525f;
+        private readonly List<float> graphX = new List<float>();
+        private readonly List<float> graphY = new List<float>();
+        private string activeExperimentId;
+
+        public bool SupportsSelectedExperiment
+        {
+            get
+            {
+                var guide = ExperimentGuides.Selected;
+                return guide != null
+                    && (guide.id == "exp-08-beer-lambert" || guide.id == "exp-09-uvvis");
+            }
+        }
+
+        public string Prompt
+        {
+            get
+            {
+                var guide = ExperimentGuides.Selected;
+                if (guide != null && guide.id == "exp-08-beer-lambert")
+                {
+                    return LabLocalization.Text(
+                        "J/L scan wavelength · Shift = 25 nm\nAim at Std 1–5 · E measures calibration point",
+                        "J/L scan wavelength · Shift = 25 nm\nAim at Std 1–5 · E measures calibration point");
+                }
+
+                return LabLocalization.Text(
+                    "J/L scan λ · Shift = 25 nm\nSpace or E record · O/P concentration · U sample",
+                    "J/L scan λ · Shift = 25 nm\nSpace or E record · O/P concentration · U sample");
+            }
+        }
+
+        public void Initialise(
+            TextMesh instrumentDisplay,
+            TextMesh horizontalAxisLabel,
+            TextMesh horizontalMinLabel,
+            TextMesh horizontalMaxLabel,
+            TextMesh verticalMaxLabel,
+            Transform knob,
+            Transform chart,
+            Renderer scanBeam,
+            Renderer sampleCuvette,
+            Material axes,
+            Material plot,
+            Material points,
+            Material fit)
+        {
+            display = instrumentDisplay;
+            xAxisLabel = horizontalAxisLabel;
+            xMinLabel = horizontalMinLabel;
+            xMaxLabel = horizontalMaxLabel;
+            yMaxLabel = verticalMaxLabel;
+            wavelengthKnob = knob;
+            graphRoot = chart;
+            beam = scanBeam;
+            cuvette = sampleCuvette;
+            axisMaterial = axes;
+            plotMaterial = plot;
+            pointMaterial = points;
+            fitMaterial = fit;
+            unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
+            if (display != null) display.text = "READY\nAim at a labeled sample\nPress E to measure";
+            UpdateWavelengthKnob();
+            RedrawGraph(false);
+        }
+
+        public void SetFocused(bool value)
+        {
+            focused = value;
+        }
+
+        private void EnsureExperimentState()
+        {
+            if (activeExperimentId == ExperimentGuides.Selected.id) return;
+            activeExperimentId = ExperimentGuides.Selected.id;
+            standardCount = 0;
+            standardReadings = 0;
+            slope = intercept = fitR2 = 0d;
+            measureCopper = false;
+            concentrationStep = 4;
+            wavelengthNm = 525f;
+            unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
+            graphX.Clear();
+            graphY.Clear();
+            unknownShown = false;
+            unknownSelected = false;
+            UpdateWavelengthKnob();
+            if (xAxisLabel != null) xAxisLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "c (M)" : "λ (nm)";
+            if (xMinLabel != null) xMinLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "0" : "350";
+            if (xMaxLabel != null) xMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? ".0005" : "900";
+            if (yMaxLabel != null) yMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "1.3" : "2.0";
+            RedrawGraph(false);
+        }
+
+        public void LoadBeerLambertStandard(double concentration, int standardNumber)
+        {
+            EnsureExperimentState();
+            unknownSelected = false;
+            selectedStandardConcentration = concentration;
+            selectedStandardNumber = standardNumber;
+            Measure();
+        }
+
+        public void LoadBeerLambertUnknown()
+        {
+            EnsureExperimentState();
+            unknownSelected = true;
+            Measure();
+        }
+
+        public void LoadSpectrumSample(bool copperSample, double concentration)
+        {
+            EnsureExperimentState();
+            measureCopper = copperSample;
+            concentrationStep = copperSample
+                ? Mathf.Clamp(Mathf.RoundToInt((float)(concentration / .01d)), 1, 10)
+                : Mathf.Clamp(Mathf.RoundToInt((float)(concentration / .0001d)), 1, 8);
+            graphX.Clear();
+            graphY.Clear();
+            unknownSelected = false;
+            UpdateCuvetteTint();
+            Measure();
+        }
+
+        public void Measure()
+        {
+            if (!SupportsSelectedExperiment || display == null) return;
+            if (activeExperimentId != ExperimentGuides.Selected.id)
+            {
+                activeExperimentId = ExperimentGuides.Selected.id;
+                standardCount = 0;
+                standardReadings = 0;
+                slope = intercept = fitR2 = 0d;
+                measureCopper = false;
+                concentrationStep = 4;
+                wavelengthNm = 525f;
+                unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
+                graphX.Clear();
+                graphY.Clear();
+                unknownShown = false;
+                UpdateWavelengthKnob();
+                if (xAxisLabel != null) xAxisLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "c (M)" : "λ (nm)";
+                if (xMinLabel != null) xMinLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "0" : "350";
+                if (xMaxLabel != null) xMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? ".0005" : "900";
+                if (yMaxLabel != null) yMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "1.3" : "2.0";
+                RedrawGraph(false);
+            }
+
+            EnsureExperimentState();
+            if (ExperimentGuides.Selected.id == "exp-08-beer-lambert") MeasureBeerLambert();
+            else MeasureSpectrum();
+
+            scanTime = LabAccessibility.ReducedMotion ? 0f : .32f;
+            if (beam != null) beam.enabled = scanTime > 0f;
+        }
+
+        private void MeasureBeerLambert()
+        {
+            if (!unknownSelected)
+            {
+                var absorbance = SpectrophotometerModel.MeterAbsorbance(
+                    SpectrumSpecies.Permanganate, selectedStandardConcentration, 1d, wavelengthNm);
+                var concentrationPoint = (float)selectedStandardConcentration / .0005f;
+                var alreadyRecorded = false;
+                for (var i = 0; i < graphX.Count; i++)
+                {
+                    if (Mathf.Abs(graphX[i] - concentrationPoint) < .0001f)
+                    {
+                        alreadyRecorded = true;
+                        break;
+                    }
+                }
+                if (!alreadyRecorded) standardCount++;
+                graphX.Add(concentrationPoint);
+                graphY.Add((float)absorbance / 1.3f);
+                standardReadings++;
+                FitStandards();
+                RedrawGraph(standardCount >= 2);
+                display.text = "CALIBRATION · KMnO4\nSTD " + selectedStandardNumber
+                    + " · c " + selectedStandardConcentration.ToString("F4") + " M\nA "
+                    + absorbance.ToString("F3") + " · " + standardReadings + " reads / " + standardCount + "/5 standards";
+                return;
+            }
+
+            var unknownAbsorbance = SpectrophotometerModel.MeterAbsorbance(
+                SpectrumSpecies.Permanganate, unknownConcentration, 1d, wavelengthNm);
+            if (slope < 1d)
+            {
+                display.text = "CALIBRATION TOO WEAK\nChoose a wavelength near 525 nm\n←/→ to adjust";
+                return;
+            }
+            var estimated = System.Math.Max(0d, (unknownAbsorbance - intercept) / System.Math.Max(slope, 1d));
+            if (!unknownShown)
+            {
+                const float left = -.34f;
+                const float right = .34f;
+                const float bottom = -.15f;
+                const float top = .12f;
+                var point = new Vector3(
+                    left + Mathf.Clamp01((float)(estimated / .0005d)) * (right - left),
+                    bottom + Mathf.Clamp01((float)(unknownAbsorbance / 1.3d)) * (top - bottom),
+                    .01f);
+                GraphBlock("Unknown Sample Point", point, new Vector3(.015f, .018f, .014f), pointMaterial);
+                unknownShown = true;
+            }
+            display.text = "UNKNOWN KMnO4 · A " + unknownAbsorbance.ToString("F3")
+                + "\nCALC c " + estimated.ToString("F5") + " M\nFIT R2 " + fitR2.ToString("F3");
+        }
+
+        private void MeasureSpectrum()
+        {
+            var species = measureCopper ? SpectrumSpecies.CopperSulfate : SpectrumSpecies.Permanganate;
+            var concentration = GetSampleConcentration();
+            var absorbance = SpectrophotometerModel.MeterAbsorbance(species, concentration, 1d, wavelengthNm);
+            var normalizedWavelength = (wavelengthNm - 350f) / 550f;
+            var index = 0;
+            while (index < graphX.Count && graphX[index] < normalizedWavelength) index++;
+            if (index < graphX.Count && Mathf.Abs(graphX[index] - normalizedWavelength) < .0001f)
+            {
+                graphY[index] = (float)absorbance / 2f;
+            }
+            else
+            {
+                graphX.Insert(index, normalizedWavelength);
+                graphY.Insert(index, (float)absorbance / 2f);
+                if (graphX.Count > 24)
+                {
+                    graphX.RemoveAt(graphX.Count - 1);
+                    graphY.RemoveAt(graphY.Count - 1);
+                }
+            }
+            RedrawGraph(false);
+            UpdateSpectrumReadout(species, absorbance);
+            UpdateCuvetteTint();
+        }
+
+        private void UpdateSpectrumReadout(SpectrumSpecies species, double absorbance)
+        {
+            var peakIndex = -1;
+            var peakValue = -1f;
+            for (var i = 0; i < graphY.Count; i++)
+            {
+                if (graphY[i] > peakValue)
+                {
+                    peakValue = graphY[i];
+                    peakIndex = i;
+                }
+            }
+
+            var peakWavelength = peakIndex < 0 ? wavelengthNm : 350f + graphX[peakIndex] * 550f;
+            display.text = "SPECTRUM · " + (measureCopper ? "CuSO4" : "KMnO4") + " "
+                + GetSampleConcentration().ToString("F4") + " M\nλ " + wavelengthNm.ToString("F0")
+                + " nm · A " + absorbance.ToString("F3") + "\nPeak "
+                + peakWavelength.ToString("F0") + " nm · " + graphX.Count + " points recorded";
+        }
+
+        private void Update()
+        {
+            if (scanTime > 0f)
+            {
+                scanTime -= Time.deltaTime;
+                if (beam != null && beam.material.HasProperty("_Color"))
+                {
+                    var colour = beam.material.color;
+                    colour.a = Mathf.Clamp01(scanTime / .32f);
+                    beam.material.color = colour;
+                }
+                if (scanTime <= 0f && beam != null) beam.enabled = false;
+            }
+
+            if (!focused || !SupportsSelectedExperiment) return;
+            if (activeExperimentId != ExperimentGuides.Selected.id)
+            {
+                activeExperimentId = ExperimentGuides.Selected.id;
+                standardCount = 0;
+                standardReadings = 0;
+                slope = intercept = fitR2 = 0d;
+                measureCopper = false;
+                concentrationStep = 4;
+                unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
+                wavelengthNm = 525f;
+                graphX.Clear();
+                graphY.Clear();
+                unknownShown = false;
+                if (xAxisLabel != null) xAxisLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "c (M)" : "λ (nm)";
+                if (xMinLabel != null) xMinLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "0" : "350";
+                if (xMaxLabel != null) xMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? ".0005" : "900";
+                if (yMaxLabel != null) yMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "1.3" : "2.0";
+                UpdateWavelengthKnob();
+                UpdateCuvetteTint();
+                display.text = activeExperimentId == "exp-08-beer-lambert"
+                    ? "A vs concentration c\nAim at Standard 1–5\nE measures selected standard"
+                    : "A vs wavelength λ (nm)\nJ/L scan · Space records point\nO/P concentration · U sample";
+                RedrawGraph(false);
+            }
+
+            if (activeExperimentId == "exp-09-uvvis" && Input.GetKeyDown(KeyCode.Space))
+            {
+                Measure();
+            }
+
+            if (activeExperimentId == "exp-09-uvvis" && Input.GetKeyDown(KeyCode.U))
+            {
+                measureCopper = !measureCopper;
+                concentrationStep = 4;
+                graphX.Clear();
+                graphY.Clear();
+                display.text = (measureCopper ? "CuSO4" : "KMnO4") + " selected\n←/→ wavelength · ↑/↓ c\nE records the graph";
+                UpdateCuvetteTint();
+                RedrawGraph(false);
+            }
+
+            if (activeExperimentId == "exp-09-uvvis")
+            {
+                var concentrationChanged = false;
+                var maxStep = measureCopper ? 10 : 8;
+                if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.P))
+                {
+                    concentrationStep = Mathf.Min(maxStep, concentrationStep + 1);
+                    concentrationChanged = true;
+                }
+                else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.O))
+                {
+                    concentrationStep = Mathf.Max(1, concentrationStep - 1);
+                    concentrationChanged = true;
+                }
+
+                if (concentrationChanged)
+                {
+                    graphX.Clear();
+                    graphY.Clear();
+                    UpdateCuvetteTint();
+                    var species = measureCopper ? SpectrumSpecies.CopperSulfate : SpectrumSpecies.Permanganate;
+                    var currentA = SpectrophotometerModel.MeterAbsorbance(species, GetSampleConcentration(), 1d, wavelengthNm);
+                    UpdateSpectrumReadout(species, currentA);
+                    RedrawGraph(false);
+                }
+            }
+
+            var wavelengthStep = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 25f : 5f;
+            var changed = false;
+            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.J))
+            {
+                wavelengthNm = Mathf.Max(350f, wavelengthNm - wavelengthStep);
+                changed = true;
+            }
+            else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.L))
+            {
+                wavelengthNm = Mathf.Min(900f, wavelengthNm + wavelengthStep);
+                changed = true;
+            }
+
+            if (changed)
+            {
+                UpdateWavelengthKnob();
+                if (activeExperimentId == "exp-08-beer-lambert")
+                {
+                    standardCount = 0;
+                    standardReadings = 0;
+                    slope = intercept = fitR2 = 0d;
+                    graphX.Clear();
+                    graphY.Clear();
+                    display.text = "NEW WAVELENGTH\nCalibration cleared\nE records standard 1";
+                    RedrawGraph(false);
+                }
+                else
+                {
+                    var species = measureCopper ? SpectrumSpecies.CopperSulfate : SpectrumSpecies.Permanganate;
+                    var concentration = GetSampleConcentration();
+                    var value = SpectrophotometerModel.MeterAbsorbance(species, concentration, 1d, wavelengthNm);
+                    UpdateSpectrumReadout(species, value);
+                }
+            }
+
+            if (wavelengthKnob != null)
+            {
+                wavelengthKnob.localRotation = LabAccessibility.ReducedMotion
+                    ? targetWavelengthRotation
+                    : Quaternion.Slerp(wavelengthKnob.localRotation, targetWavelengthRotation, 1f - Mathf.Exp(-12f * Time.deltaTime));
+            }
+        }
+
+        private void UpdateWavelengthKnob()
+        {
+            if (wavelengthKnob == null) return;
+            var angle = Mathf.Lerp(-135f, 135f, (wavelengthNm - 350f) / 550f);
+            targetWavelengthRotation = Quaternion.Euler(90f, 0f, angle);
+            if (LabAccessibility.ReducedMotion) wavelengthKnob.localRotation = targetWavelengthRotation;
+        }
+
+        private double GetSampleConcentration()
+        {
+            return measureCopper ? concentrationStep * .01d : concentrationStep * .0001d;
+        }
+
+        private void UpdateCuvetteTint()
+        {
+            if (cuvette == null) return;
+            var strength = measureCopper ? concentrationStep / 10f : concentrationStep / 8f;
+            var low = measureCopper ? new Color(.61f, .80f, .92f, .58f) : new Color(.81f, .61f, .88f, .58f);
+            var high = measureCopper ? new Color(.10f, .44f, .92f, .82f) : new Color(.58f, .10f, .78f, .82f);
+            cuvette.material.color = Color.Lerp(low, high, strength);
+        }
+
+        private void FitStandards()
+        {
+            if (graphX.Count < 2) return;
+            var concentrations = new double[graphX.Count];
+            var absorbances = new double[graphY.Count];
+            for (var i = 0; i < graphX.Count; i++)
+            {
+                concentrations[i] = graphX[i] * .0005d;
+                absorbances[i] = graphY[i] * 1.3d;
+            }
+            LabLinearFit.TryFit(concentrations, absorbances, out slope, out intercept, out fitR2);
+        }
+
+        private void RedrawGraph(bool showFit)
+        {
+            if (graphRoot == null) return;
+            for (var child = graphRoot.childCount - 1; child >= 0; child--)
+            {
+                Destroy(graphRoot.GetChild(child).gameObject);
+            }
+
+            const float left = -.34f;
+            const float right = .34f;
+            const float bottom = -.15f;
+            const float top = .12f;
+            GraphBlock("Graph Y Axis", new Vector3(left, (bottom + top) * .5f, 0f), new Vector3(.012f, top - bottom, .01f), axisMaterial);
+            GraphBlock("Graph X Axis", new Vector3((left + right) * .5f, bottom, 0f), new Vector3(right - left, .012f, .01f), axisMaterial);
+            for (var line = 1; line <= 3; line++)
+            {
+                var y = bottom + (top - bottom) * line / 4f;
+                GraphBlock("Graph Grid", new Vector3((left + right) * .5f, y, -.001f), new Vector3(right - left, .004f, .006f), axisMaterial);
+            }
+
+            for (var i = 0; i < graphX.Count; i++)
+            {
+                var sameValueBefore = 0;
+                var sameValueTotal = 0;
+                if (activeExperimentId == "exp-08-beer-lambert")
+                {
+                    for (var sampleIndex = 0; sampleIndex < graphX.Count; sampleIndex++)
+                    {
+                        if (Mathf.Abs(graphX[sampleIndex] - graphX[i]) < .0001f)
+                        {
+                            if (sampleIndex < i) sameValueBefore++;
+                            sameValueTotal++;
+                        }
+                    }
+                }
+                var replicateOffset = sameValueTotal > 1
+                    ? (sameValueBefore - (sameValueTotal - 1) * .5f) * .002f
+                    : 0f;
+                var point = new Vector3(left + graphX[i] * (right - left) + replicateOffset,
+                    bottom + graphY[i] * (top - bottom), .006f);
+                var markerSize = .009f + Mathf.Max(0, Mathf.Min(sameValueTotal - 1, 4)) * .0015f;
+                GraphBlock("Absorbance Point", point, new Vector3(markerSize, .012f, .014f), pointMaterial);
+                if (i > 0)
+                {
+                    var previousOffset = 0f;
+                    if (activeExperimentId == "exp-08-beer-lambert")
+                    {
+                        var samePreviousBefore = 0;
+                        var samePreviousTotal = 0;
+                        for (var sampleIndex = 0; sampleIndex < graphX.Count; sampleIndex++)
+                        {
+                            if (Mathf.Abs(graphX[sampleIndex] - graphX[i - 1]) < .0001f)
+                            {
+                                if (sampleIndex < i - 1) samePreviousBefore++;
+                                samePreviousTotal++;
+                            }
+                        }
+                        previousOffset = samePreviousTotal > 1
+                            ? (samePreviousBefore - (samePreviousTotal - 1) * .5f) * .002f
+                            : 0f;
+                    }
+                    var previous = new Vector3(left + graphX[i - 1] * (right - left) + previousOffset,
+                        bottom + graphY[i - 1] * (top - bottom), .004f);
+                    GraphSegment(previous, point, plotMaterial);
+                }
+            }
+
+            if (showFit && standardCount >= 2)
+            {
+                var y0 = Mathf.Clamp(bottom + (float)(intercept / 1.3d) * (top - bottom), bottom, top);
+                var y1 = Mathf.Clamp(bottom + (float)((slope * .0005d + intercept) / 1.3d) * (top - bottom), bottom, top);
+                GraphSegment(new Vector3(left, y0, .003f), new Vector3(right, y1, .003f), fitMaterial);
+            }
+        }
+
+        private void GraphBlock(string name, Vector3 position, Vector3 scale, Material material)
+        {
+            var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            block.name = name;
+            block.transform.SetParent(graphRoot, false);
+            block.transform.localPosition = position;
+            block.transform.localScale = scale;
+            block.GetComponent<Renderer>().sharedMaterial = material;
+            var collider = block.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+        }
+
+        private void GraphSegment(Vector3 start, Vector3 end, Material material)
+        {
+            var segment = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            segment.name = "Graph Trace";
+            segment.transform.SetParent(graphRoot, false);
+            segment.transform.localPosition = (start + end) * .5f;
+            var delta = end - start;
+            segment.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+            segment.transform.localScale = new Vector3(delta.magnitude, .004f, .008f);
+            segment.GetComponent<Renderer>().sharedMaterial = material;
+            var collider = segment.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
         }
     }
 
@@ -420,8 +1036,8 @@ namespace ChemistryLab.Desktop
                 if (DesktopLabGame.StudentMode) return string.Empty;
                 var safety = Game == null ? null : Game.SafetySystem;
                 return safety != null && safety.FumeHoodFanOn
-                    ? LabLocalization.Text("F / E · Turn off hood fan", "F / E · Turn off hood fan")
-                    : LabLocalization.Text("F / E · Turn on hood fan", "F / E · Turn on hood fan");
+                    ? LabLocalization.Text("F / E · Turn off extraction fan", "F / E · Turn off extraction fan")
+                    : LabLocalization.Text("F / E · Turn on extraction fan", "F / E · Turn on extraction fan");
             }
         }
 

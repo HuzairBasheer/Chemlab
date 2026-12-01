@@ -49,6 +49,7 @@ namespace ChemistryLab.Desktop.Editor
         {
             TitrationSession.SelfCheck();
             ConductometricModel.SelfCheck();
+            VirtualInstrumentsSelfCheck.Run();
             ModernLabArtIntegration.ValidateAssetsOrThrow();
             var validation = ValidateData();
             WriteStructuredReport(

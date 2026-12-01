@@ -262,7 +262,7 @@
       "id": "exp-08-beer-lambert",
       "number": 8,
       "title": "Verification of Lambert-Beer's Law",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Show that absorbance is proportional to concentration, and find the concentration of an unknown sample.",
       "theory": "A = epsilon x c x l. For a fixed path length l and wavelength, absorbance A is directly proportional to concentration c, so a plot of A against c is a straight line through the origin.",
       "apparatus": [
@@ -280,11 +280,11 @@
         "KMnO4"
       ],
       "procedure": [
-        "Prepare 5 standards by diluting the stock to different concentrations.",
-        "Set the wavelength to lambda_max (about 525 nm for KMnO4) and zero the instrument with distilled water.",
-        "Measure the absorbance of each standard, from the most dilute to the most concentrated.",
-        "Plot absorbance against concentration.",
-        "Measure the unknown and read its concentration from the graph."
+        "The simulator loads five KMnO4 standards from 0.0001 to 0.0005 M.",
+        "It holds the wavelength at 525 nm and the path length at 1 cm.",
+        "Press E once per standard to record its absorbance.",
+        "After standard 5, read the fitted slope and R-squared on the meter.",
+        "Press E again to measure the unknown and estimate its concentration."
       ],
       "observation": "Absorbance rises linearly with concentration (for A below about 1.0). At high concentration the line may curve.",
       "calculation": "Slope = epsilon x l. c(unknown) = A(unknown) / slope. Example: slope 2000 L/mol and A = 0.40 gives 0.0002 M."
@@ -293,7 +293,7 @@
       "id": "exp-09-uvvis",
       "number": 9,
       "title": "Wavelength Measurement of a Sample by UV-Visible Spectroscopy",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Record the absorption spectrum of a sample and find its wavelength of maximum absorbance.",
       "theory": "A coloured solution absorbs light of specific wavelengths. The wavelength of strongest absorption, lambda_max, is characteristic of the species and is used to choose the working wavelength.",
       "apparatus": [
@@ -310,10 +310,10 @@
         "CuSO4"
       ],
       "procedure": [
-        "Prepare a dilute solution so the peak absorbance is below 1.5.",
-        "Fill one cuvette with the solvent and run a baseline correction.",
-        "Fill another cuvette with the sample and scan from 350 nm to 800 nm.",
-        "Read the wavelength of maximum absorbance and the absorbance at that point."
+        "Press E to scan a reference solution in the 1 cm cuvette.",
+        "The virtual meter scans the visible range from 350 to 900 nm.",
+        "Press E again to view the KMnO4 and CuSO4 spectra in turn.",
+        "Read lambda_max and peak absorbance from the instrument display."
       ],
       "observation": "KMnO4 shows a strong band near 525 nm with a shoulder near 545 nm. Hydrated Cu2+ shows a broad band near 800 nm.",
       "calculation": "Complementary colour: a solution absorbing near 525 nm (green) appears purple or magenta. epsilon = A / (c x l) at lambda_max."
