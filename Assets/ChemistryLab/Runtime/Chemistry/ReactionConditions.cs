@@ -128,7 +128,7 @@ namespace ChemistryLab.Desktop
             {
                 { "hydrochloric-acid", new AcidBaseContribution(1d, 1d) },
                 { "nitric-acid", new AcidBaseContribution(1d, 1d) },
-                { "sulfuric-acid", new AcidBaseContribution(2d, .75d) },
+                { "sulfuric-acid", new AcidBaseContribution(2d, 1d) },
                 { "phosphoric-acid", new AcidBaseContribution(3d, .08d) },
                 { "acetic-acid", new AcidBaseContribution(1d, .012d) }
             };

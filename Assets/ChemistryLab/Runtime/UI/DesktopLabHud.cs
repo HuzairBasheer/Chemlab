@@ -10,7 +10,33 @@ namespace ChemistryLab.Desktop
 {
     public sealed class DesktopLabHud : MonoBehaviour
     {
+        private sealed class ScrollIndicatorDriver
+        {
+            public ScrollRect Scroll;
+            public RectTransform Viewport;
+            public RectTransform Indicator;
+
+            public void Refresh()
+            {
+                if (Scroll == null || Viewport == null || Indicator == null || Scroll.content == null) return;
+                var viewportHeight = Viewport.rect.height;
+                var contentHeight = Scroll.content.rect.height;
+                if (viewportHeight <= 0f || contentHeight <= viewportHeight + .5f)
+                {
+                    Indicator.gameObject.SetActive(false);
+                    return;
+                }
+
+                Indicator.gameObject.SetActive(true);
+                var handleHeight = Mathf.Clamp(viewportHeight * viewportHeight / contentHeight, 16f, viewportHeight);
+                var top = (1f - Mathf.Clamp01(Scroll.verticalNormalizedPosition)) * (viewportHeight - handleHeight);
+                Indicator.offsetMax = new Vector2(-4f, -top);
+                Indicator.offsetMin = new Vector2(-7f, -top - handleHeight);
+            }
+        }
+
         private DesktopLabGame game;
+        private readonly List<ScrollIndicatorDriver> scrollIndicators = new List<ScrollIndicatorDriver>();
         private Font bodyFont;
         private Font displayFont;
         private Font monoFont;
@@ -597,6 +623,8 @@ namespace ChemistryLab.Desktop
 
         private void Update()
         {
+            for (var index = 0; index < scrollIndicators.Count; index++)
+                scrollIndicators[index].Refresh();
             if (!ExperimentsVisible) return;
             if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Q))
             {
@@ -739,6 +767,14 @@ namespace ChemistryLab.Desktop
 
             var active = session != null;
             var complete = session != null && session.EndpointReached;
+            var sulfuricAcid = session != null
+                && string.Equals(session.AnalyteChemicalId, "sulfuric-acid", StringComparison.Ordinal);
+            var resultRect = titrationResultPanel.GetComponent<RectTransform>();
+            resultRect.offsetMin = sulfuricAcid ? new Vector2(-410f, 230f) : new Vector2(-210f, 254f);
+            resultRect.offsetMax = sulfuricAcid ? new Vector2(410f, 370f) : new Vector2(210f, 334f);
+            titrationResultText.fontSize = sulfuricAcid ? 13 : 15;
+            titrationResultText.resizeTextMinSize = sulfuricAcid ? 13 : 15;
+            titrationResultText.resizeTextMaxSize = sulfuricAcid ? 13 : 15;
             burettePanel.SetActive(active);
             titrationResultPanel.SetActive(complete);
             if (active)
@@ -750,11 +786,33 @@ namespace ChemistryLab.Desktop
             }
             if (complete)
             {
-                titrationResultText.text = LabLocalization.Text("Unknown HCl: ", "Unknown HCl: ")
-                    + session.ResultMolarity.ToString("0.000") + " M · "
-                    + LabLocalization.Text("error ", "error ") + session.PercentError.ToString("0.0") + "%\n"
-                    + LabLocalization.Text("True molarity: ", "True molarity: ")
-                    + session.TrueAnalyteMolarity.ToString("0.000") + " M";
+                if (string.Equals(session.AnalyteChemicalId, "sulfuric-acid", StringComparison.Ordinal))
+                {
+                    var dilutedNormality = session.ResultDilutedMolarity * session.AcidEquivalentsPerMole;
+                    var originalNormality = session.ResultMolarity * session.AcidEquivalentsPerMole;
+                    var trueDilutedNormality = session.TrueAnalyteMolarity / session.DilutionFactor
+                        * session.AcidEquivalentsPerMole;
+                    var trueOriginalNormality = session.TrueAnalyteMolarity * session.AcidEquivalentsPerMole;
+                    titrationResultText.text = LabLocalization.Text("Diluted: ", "Diluted: ")
+                        + dilutedNormality.ToString("0.000") + " N · "
+                        + LabLocalization.Text("Battery acid: ", "Battery acid: ")
+                        + originalNormality.ToString("0.00") + " N (" + session.ResultMolarity.ToString("0.00")
+                        + " M) · " + LabLocalization.Text("Strength: ", "Strength: ")
+                        + (originalNormality * 49.04d).ToString("0") + " g/L · "
+                        + LabLocalization.Text("error ", "error ") + session.PercentError.ToString("0.0") + "%\n"
+                        + LabLocalization.Text("True values: ", "True values: ")
+                        + trueDilutedNormality.ToString("0.000") + " N diluted · "
+                        + trueOriginalNormality.ToString("0.00") + " N (" + session.TrueAnalyteMolarity.ToString("0.00")
+                        + " M) · " + (trueOriginalNormality * 49.04d).ToString("0") + " g/L";
+                }
+                else
+                {
+                    titrationResultText.text = LabLocalization.Text("Unknown HCl: ", "Unknown HCl: ")
+                        + session.ResultMolarity.ToString("0.000") + " M · "
+                        + LabLocalization.Text("error ", "error ") + session.PercentError.ToString("0.0") + "%\n"
+                        + LabLocalization.Text("True molarity: ", "True molarity: ")
+                        + session.TrueAnalyteMolarity.ToString("0.000") + " M";
+                }
             }
         }
 
@@ -2263,8 +2321,8 @@ namespace ChemistryLab.Desktop
                 experimentEntryButtons.Add(entry);
             }
 
-            AttachThinScrollbar(experimentListScroll, listViewport.GetComponent<RectTransform>(),
-                "Experiment List Scrollbar");
+            AttachScrollIndicator(experimentListScroll, listViewport.GetComponent<RectTransform>(),
+                "Experiment List Scroll Indicator");
 
             var guidePanel = CreatePanel("Experiment Guide Panel", card.transform,
                 Vector2.zero, Vector2.one, new Vector2(.5f, .5f),
@@ -3494,7 +3552,7 @@ namespace ChemistryLab.Desktop
             transientText.transform.parent.gameObject.SetActive(false);
         }
 
-        private static ScrollRect MakeScrollable(Text text)
+        private ScrollRect MakeScrollable(Text text)
         {
             var oldRect = text.rectTransform;
             var viewport = new GameObject(text.name + " Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
@@ -3513,36 +3571,31 @@ namespace ChemistryLab.Desktop
             scroll.viewport = rect; scroll.content = oldRect; scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 35f;
-            AttachThinScrollbar(scroll, rect, text.name + " Scrollbar");
+            AttachScrollIndicator(scroll, rect, text.name + " Scroll Indicator");
             return scroll;
         }
 
-        private static void AttachThinScrollbar(ScrollRect scroll, RectTransform viewport, string name)
+        private void AttachScrollIndicator(ScrollRect scroll, RectTransform viewport, string name)
         {
-            var scrollbarObject = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Scrollbar));
-            scrollbarObject.transform.SetParent(viewport.transform, false);
-            var scrollbarRect = scrollbarObject.GetComponent<RectTransform>();
-            scrollbarRect.anchorMin = new Vector2(1f, 0f);
-            scrollbarRect.anchorMax = new Vector2(1f, 1f);
-            scrollbarRect.pivot = new Vector2(1f, 1f);
-            scrollbarRect.offsetMin = new Vector2(-10f, 2f);
-            scrollbarRect.offsetMax = new Vector2(-4f, -2f);
-            var track = scrollbarObject.GetComponent<Image>();
-            track.sprite = GetRoundedSprite();
-            track.type = Image.Type.Sliced;
-            track.color = new Color(0.15f, 0.18f, 0.20f, 0.15f);
-            var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image));
-            handle.transform.SetParent(scrollbarObject.transform, false);
-            var handleImage = handle.GetComponent<Image>();
-            handleImage.sprite = GetRoundedSprite();
-            handleImage.type = Image.Type.Sliced;
-            handleImage.color = new Color(0.88f, 0.62f, 0.24f, 0.5f);
-            var scrollbar = scrollbarObject.GetComponent<Scrollbar>();
-            scrollbar.transition = Selectable.Transition.None;
-            scrollbar.direction = Scrollbar.Direction.BottomToTop;
-            scrollbar.handleRect = handle.GetComponent<RectTransform>();
-            scrollbar.targetGraphic = handleImage;
-            scroll.verticalScrollbar = scrollbar;
+            var indicator = new GameObject(name, typeof(RectTransform), typeof(Image));
+            indicator.transform.SetParent(viewport.transform, false);
+            var indicatorRect = indicator.GetComponent<RectTransform>();
+            indicatorRect.anchorMin = indicatorRect.anchorMax = new Vector2(1f, 1f);
+            indicatorRect.pivot = new Vector2(1f, 1f);
+            indicatorRect.offsetMin = new Vector2(-7f, 0f);
+            indicatorRect.offsetMax = new Vector2(-4f, 0f);
+            var image = indicator.GetComponent<Image>();
+            image.sprite = GetRoundedSprite();
+            image.type = Image.Type.Sliced;
+            image.color = new Color(.90f, .66f, .30f, .35f);
+            image.raycastTarget = false;
+            scrollIndicators.Add(new ScrollIndicatorDriver
+            {
+                Scroll = scroll,
+                Viewport = viewport,
+                Indicator = indicatorRect
+            });
+            scroll.verticalScrollbar = null;
         }
 
         private static void ResetInspectorScroll(ScrollRect scroll)

@@ -194,9 +194,9 @@
       "id": "exp-06-pb-acid",
       "number": 6,
       "title": "Determination of Strength of an Acid in a Pb-Acid Battery",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Find the strength of H2SO4 in battery acid by titrating it with standard NaOH.",
-      "theory": "Battery acid is concentrated H2SO4 (roughly 4 to 5 M when fully charged), so it must be diluted first. H2SO4 + 2NaOH gives Na2SO4 + 2H2O, so N(acid) x V(acid) = N(base) x V(base).",
+      "theory": "Battery acid is concentrated H2SO4 (about 4 to 5 M, roughly 8 to 10 N, when fully charged), so it must be diluted first. H2SO4 + 2NaOH gives Na2SO4 + 2H2O, so N(acid) x V(acid) = N(base) x V(base). The equivalent weight of H2SO4 is 49.",
       "apparatus": [
         "Burette",
         "Pipette",
@@ -214,14 +214,15 @@
         "NaOH"
       ],
       "procedure": [
-        "Pipette 10 mL of battery acid into a 100 mL volumetric flask and make up to the mark with distilled water (dilution factor 10).",
+        "IN THE SIMULATOR: select this experiment (Tab), aim at the vessel and press N. It loads 20 mL of the diluted battery acid. Tap T to add 0.1 N NaOH (Shift+T is 5x faster) until the solution turns permanently pale pink, then read the result card.",
+        "Pipette 10 mL of battery acid into a 500 mL volumetric flask and make up to the mark with distilled water (dilution factor 50).",
         "Pipette 20 mL of the diluted acid into a conical flask and add 2 drops of phenolphthalein.",
-        "Titrate with 0.1 N NaOH until a permanent pale pink appears.",
+        "Titrate with 0.1 N NaOH until a permanent pale pink appears (expect about 30 to 40 mL).",
         "Repeat until two readings agree within 0.1 mL.",
         "Calculate the normality and strength of the original acid."
       ],
       "observation": "The solution turns from colourless to pale pink at the endpoint.",
-      "calculation": "N(diluted) = N(NaOH) x V(NaOH) / V(acid). N(original) = N(diluted) x 10. Strength (g/L) = N x 49, because the equivalent weight of H2SO4 is 49."
+      "calculation": "N(diluted) = 0.1 x V(NaOH) / 20. N(original) = N(diluted) x 50. Strength (g/L) = N(original) x 49. Example: 36.0 mL gives N(diluted) = 0.18, N(original) = 9.0 N (4.5 M), strength = 441 g/L."
     },
     {
       "id": "exp-07-bakelite",

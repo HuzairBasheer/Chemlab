@@ -984,20 +984,27 @@ namespace ChemistryLab.Desktop
             var conductometric = string.Equals(guideId, "exp-02-conduct-strong", StringComparison.Ordinal)
                 || string.Equals(guideId, "exp-03-conduct-weak", StringComparison.Ordinal);
             var weakAcid = string.Equals(guideId, "exp-03-conduct-weak", StringComparison.Ordinal);
-            var analyte = RuntimeChemicalRegistry.GetChemical(weakAcid ? "acetic-acid" : "hydrochloric-acid");
+            var batteryAcid = string.Equals(guideId, "exp-06-pb-acid", StringComparison.Ordinal);
+            var analyteId = batteryAcid ? "sulfuric-acid"
+                : weakAcid ? "acetic-acid" : "hydrochloric-acid";
+            var analyte = RuntimeChemicalRegistry.GetChemical(analyteId);
             if (analyte == null || !vesselAdditions.TryGetValue(station, out additions)
                 || !vesselEnvironments.TryGetValue(station, out environment))
             {
                 return;
             }
 
-            var analyteMolarity = UnityEngine.Random.Range(50, 151) / 1000d;
+            var trueAnalyteMolarity = batteryAcid
+                ? UnityEngine.Random.Range(4000, 5001) / 1000d
+                : UnityEngine.Random.Range(50, 151) / 1000d;
+            var dilutionFactor = batteryAcid ? 50d : 1d;
+            var analyteMolarity = trueAnalyteMolarity / dilutionFactor;
             additions.Clear();
             GetVesselLifecycle(station).Reset();
-            environment.Reset(BaselineTemperatureC, conductometric ? .100d : .025d);
-            var analyteVolumeLitres = conductometric ? .020d : .025d;
+            var analyteVolumeLitres = conductometric || batteryAcid ? .020d : .025d;
+            environment.Reset(BaselineTemperatureC, conductometric ? .100d : analyteVolumeLitres);
             additions.Add(new VesselAddition(
-                weakAcid ? "acetic-acid" : "hydrochloric-acid",
+                analyteId,
                 analyteMolarity * analyteVolumeLitres * analyte.MolarMass));
             if (conductometric)
             {
@@ -1007,7 +1014,9 @@ namespace ChemistryLab.Desktop
             }
             else
             {
-                titrationSession = new TitrationSession(analyteMolarity);
+                titrationSession = batteryAcid
+                    ? new TitrationSession(analyteId, 2d, analyteVolumeLitres, dilutionFactor, trueAnalyteMolarity)
+                    : new TitrationSession(analyteMolarity);
             }
             titrationStation = currentVesselStation = station;
             CreateTitrationBurette(station);
@@ -1017,8 +1026,12 @@ namespace ChemistryLab.Desktop
             RefreshGuidance();
             hud.ShowVesselSection();
             hud.ShowTransient(LabLocalization.Text(
-                conductometric ? "Conductometric titration started · T dispenses NaOH." : "HCl titration started · tap/hold T to dispense NaOH.",
-                conductometric ? "Conductometric titration started · T dispenses NaOH." : "HCl titration started · tap/hold T to dispense NaOH."));
+                conductometric ? "Conductometric titration started · T dispenses NaOH."
+                    : batteryAcid ? "Battery acid titration started · T dispenses NaOH."
+                    : "HCl titration started · tap/hold T to dispense NaOH.",
+                conductometric ? "Conductometric titration started · T dispenses NaOH."
+                    : batteryAcid ? "Battery acid titration started · T dispenses NaOH."
+                    : "HCl titration started · tap/hold T to dispense NaOH."));
         }
 
         public bool IsTitrationActive(LabStation station)
