@@ -1759,7 +1759,7 @@ namespace ChemistryLab.Desktop
             BuildSpectroscopyBay();
             BuildChemicalStorage(-1);
             BuildChemicalStorage(1);
-            BuildAnalysisBench();
+            BuildDaniellCellStation();
             BuildPeriodicTableWall();
             BuildSink();
             BuildSafetyEquipment();
@@ -2009,12 +2009,12 @@ namespace ChemistryLab.Desktop
                 new Vector3(0f, 2.43f, -5.538f), new Vector3(4.04f, 1.53f, .018f), screen, false);
             var instrumentFont = Font.CreateDynamicFontFromOSFont("Arial", 44);
             var instrumentLabelRotation = Quaternion.Euler(0f, 180f, 0f);
-            var display = CreateWorldLabel("EXP 8 / 9 · AIM AT A LABELED SAMPLE · PRESS E", bay,
+            var display = CreateWorldLabel("SPECTROMETER · SELECT SAMPLE · PRESS E", bay,
                 new Vector3(0f, 2.94f, -5.52f), instrumentLabelRotation, new Color(.72f, .96f, .93f), .032f);
             display.font = instrumentFont;
             display.fontSize = 34;
             display.GetComponent<MeshRenderer>().sharedMaterial = instrumentFont.material;
-            CreateWorldLabel("SPECTROSCOPY · ABSORBANCE GRAPH", bay,
+            CreateWorldLabel("SPECTROSCOPY · LIVE SPECTRUM", bay,
                 new Vector3(0f, 3.12f, -5.50f), instrumentLabelRotation, LabTheme.GraphiteInk, .021f);
             var chart = new GameObject("Large Live Absorbance Graph").transform;
             chart.SetParent(bay, false);
@@ -2132,7 +2132,8 @@ namespace ChemistryLab.Desktop
             var interactable = interaction.AddComponent<AnalysisInteractable>();
             interactable.Initialise(this, focus);
             interactable.spectrophotometer = interaction.AddComponent<VirtualSpectrophotometer>();
-            interactable.spectrophotometer.Initialise(display, xAxisLabel, xMinLabel, xMaxLabel, yMaxLabel, wavelengthKnob, chart,
+            interactable.spectrophotometer.SetGame(this);
+            interactable.spectrophotometer.Initialise(display, xAxisLabel, yAxisLabel, xMinLabel, xMaxLabel, yMaxLabel, wavelengthKnob, chart,
                 beamRenderer, cuvetteLiquid.GetComponent<Renderer>(), axes, trace, point, fit);
             for (var i = 0; i < 5; i++)
             {
@@ -2384,95 +2385,126 @@ namespace ChemistryLab.Desktop
             FitFormulaLabel(bottleLabel, .074f);
         }
 
-        private void BuildAnalysisBench()
+        private void BuildDaniellCellStation()
         {
-            var analysis = new GameObject("Analysis Bench").transform;
-            analysis.SetParent(worldRoot, false);
-            var top = GetMaterial("BenchTop", LabTheme.BenchTop, 0.04f, 0.5f);
-            var dark = GetMaterial("Graphite", LabTheme.Graphite, 0.36f, 0.42f);
+            var station = new GameObject("Daniell Cell Potentiometry Station").transform;
+            station.SetParent(worldRoot, false);
+            const float stationX = -3.95f;
+            const float zincX = -3.45f;
+            const float copperX = -4.45f;
+            var labelRotation = Quaternion.Euler(0f, 180f, 0f);
+            var top = GetMaterial("DaniellBenchTop", LabTheme.BenchTop, .04f, .5f);
+            var frame = GetMaterial("DaniellBenchFrame", LabTheme.GraphiteRaised, .38f, .46f);
+            var glass = GetMaterial("DaniellCellGlass", LabTheme.WithAlpha(LabTheme.Glass, .30f), 0f, .82f, true);
+            var zincSolution = GetMaterial("ZincSulfateSolution", new Color(.83f, .91f, .92f, .65f), 0f, .72f, true);
+            var copperSolution = GetMaterial("CopperSulfateSolution", new Color(.08f, .39f, .91f, .76f), 0f, .66f, true);
+            var zincMetal = GetMaterial("ZincElectrode", new Color(.70f, .75f, .77f), .68f, .58f);
+            var copperMetal = GetMaterial("CopperElectrode", new Color(.77f, .36f, .19f), .58f, .52f);
+            var bridgeMaterial = GetMaterial("SaltBridgeGel", new Color(.35f, .78f, .73f, .62f), 0f, .7f, true);
+            var wireMaterial = GetMaterial("VoltmeterLeads", new Color(.85f, .49f, .18f), .16f, .52f);
+            var displayPanel = GetMaterial("VoltmeterPanel", LabTheme.GraphiteRaised, .25f, .42f);
+            var graphAxes = GetMaterial("DaniellGraphAxes", new Color(.40f, .68f, .70f), 0f, .3f);
+            var graphPoints = GetMaterial("DaniellGraphPoints", LabTheme.UiAccent, 0f, .42f);
+            var graphLine = GetMaterial("DaniellGraphLine", new Color(.28f, .95f, .81f), 0f, .5f);
 
-            CreatePrimitive(
-                PrimitiveType.Cube,
-                "Analysis Counter",
-                analysis,
-                new Vector3(5.35f, 0.92f, -2.5f),
-                new Vector3(2.6f, 0.22f, 2.5f),
-                top,
-                true);
-            CreatePrimitive(
-                PrimitiveType.Cylinder,
-                "Microscope Base",
-                analysis,
-                new Vector3(5.1f, 1.12f, -2.65f),
-                new Vector3(0.45f, 0.09f, 0.45f),
-                dark,
-                false);
-            var arm = CreatePrimitive(
-                PrimitiveType.Cube,
-                "Microscope Arm",
-                analysis,
-                new Vector3(5.05f, 1.62f, -2.7f),
-                new Vector3(0.15f, 0.9f, 0.16f),
-                dark,
-                false);
-            arm.transform.rotation = Quaternion.Euler(0f, 0f, -18f);
-            var eyepiece = CreatePrimitive(
-                PrimitiveType.Cylinder,
-                "Microscope Eyepiece",
-                analysis,
-                new Vector3(4.9f, 2.05f, -2.7f),
-                new Vector3(0.13f, 0.3f, 0.13f),
-                dark,
-                false);
-            eyepiece.transform.rotation = Quaternion.Euler(0f, 0f, 72f);
+            CreatePrimitive(PrimitiveType.Cube, "Compact Potentiometry Worktable", station,
+                new Vector3(stationX, .92f, -4.45f), new Vector3(2.8f, .16f, 1.5f), top, true);
+            foreach (var x in new[] { -5.20f, -2.70f })
+            {
+                foreach (var z in new[] { -5.06f, -3.84f })
+                {
+                    CreatePrimitive(PrimitiveType.Cube, "Potentiometry Table Leg", station,
+                        new Vector3(x, .43f, z), new Vector3(.10f, .86f, .10f), frame, true);
+                }
+            }
+            CreatePrimitive(PrimitiveType.Cube, "Potentiometry Table Crossbar", station,
+                new Vector3(stationX, .48f, -3.84f), new Vector3(2.5f, .09f, .09f), frame, false);
 
-            var screen = CreatePrimitive(
-                PrimitiveType.Cube,
-                "Analysis Screen",
-                analysis,
-                new Vector3(5.8f, 1.72f, -2.65f),
-                new Vector3(0.09f, 1.02f, 1.4f),
-                dark,
-                false);
-            CreatePrimitive(
-                PrimitiveType.Cube,
-                "Analysis Screen Signal",
-                screen.transform,
-                new Vector3(-0.052f, 0f, 0f),
-                new Vector3(0.01f, 0.78f, 1.15f),
-                GetMaterial("ScreenSignal", LabTheme.Accent, 0f, 0.55f),
-                false);
-            ProceduralLabPropFactory.CreateReagentRack(
-                analysis,
-                new Vector3(5.72f, 1.04f, -3.42f),
-                Quaternion.identity,
-                dark,
-                GetMaterial("ReferenceClearGlass", LabTheme.WithAlpha(LabTheme.Glass, 0.24f), 0f, 0.9f, true),
-                GetMaterial(
-                    "ReferenceAmberGlass",
-                    LabTheme.WithAlpha(new Color(0.43f, 0.21f, 0.08f), 0.64f),
-                    0f,
-                    0.82f,
-                    true),
-                GetMaterial("BottleCap", LabTheme.Graphite, 0.12f, 0.34f),
-                GetMaterial("BottleLabel", LabTheme.PaperRaised, 0f, 0.24f));
+            foreach (var halfCell in new[] { zincX, copperX })
+            {
+                CreatePrimitive(PrimitiveType.Cylinder, "Daniell Half-Cell Beaker", station,
+                    new Vector3(halfCell, 1.20f, -4.55f), new Vector3(.22f, .24f, .22f), glass, false);
+            }
+            var zincLiquid = CreatePrimitive(PrimitiveType.Cylinder, "ZnSO4 Solution", station,
+                new Vector3(zincX, 1.08f, -4.55f), new Vector3(.18f, .11f, .18f), zincSolution, false);
+            var copperLiquid = CreatePrimitive(PrimitiveType.Cylinder, "CuSO4 Solution", station,
+                new Vector3(copperX, 1.08f, -4.55f), new Vector3(.18f, .11f, .18f), copperSolution, false);
+            var zincElectrode = CreatePrimitive(PrimitiveType.Cylinder, "Zinc Electrode", station,
+                new Vector3(zincX, 1.31f, -4.55f), new Vector3(.032f, .23f, .032f), zincMetal, false);
+            var copperElectrode = CreatePrimitive(PrimitiveType.Cylinder, "Copper Electrode", station,
+                new Vector3(copperX, 1.31f, -4.55f), new Vector3(.032f, .23f, .032f), copperMetal, false);
+            var cellLabel = GetMaterial("DaniellCellLabel", LabTheme.PaperRaised, 0f, .38f);
+            foreach (var halfCell in new[] { zincX, copperX })
+                CreatePrimitive(PrimitiveType.Cube, "Half-Cell Identification Plate", station,
+                    new Vector3(halfCell, 1.075f, -4.00f), new Vector3(.72f, .13f, .025f), cellLabel, false);
+            var zincLabel = CreateWorldLabel("01 · ZnSO4", station, new Vector3(zincX, 1.075f, -3.982f),
+                labelRotation, LabTheme.Ink, .009f);
+            var copperLabel = CreateWorldLabel("02 · CuSO4", station, new Vector3(copperX, 1.075f, -3.982f),
+                labelRotation, LabTheme.Ink, .009f);
+
+            CreatePotentiometryLink(station, "Salt Bridge Left", new Vector3(-3.61f, 1.08f, -4.55f),
+                new Vector3(-3.61f, 1.68f, -4.55f), .030f, bridgeMaterial);
+            CreatePotentiometryLink(station, "Salt Bridge Crown", new Vector3(-3.61f, 1.68f, -4.55f),
+                new Vector3(-4.29f, 1.68f, -4.55f), .030f, bridgeMaterial);
+            CreatePotentiometryLink(station, "Salt Bridge Right", new Vector3(-4.29f, 1.68f, -4.55f),
+                new Vector3(-4.29f, 1.08f, -4.55f), .030f, bridgeMaterial);
+            CreatePotentiometryLink(station, "Positive Voltmeter Lead", new Vector3(copperX, 1.55f, -4.55f),
+                new Vector3(-4.33f, 2.20f, -5.03f), .010f, wireMaterial);
+            CreatePotentiometryLink(station, "Negative Voltmeter Lead", new Vector3(zincX, 1.55f, -4.55f),
+                new Vector3(-3.57f, 2.20f, -5.03f), .010f, frame);
+
+            CreatePrimitive(PrimitiveType.Cube, "Daniell Cell Voltmeter", station,
+                new Vector3(stationX, 2.03f, -5.08f), new Vector3(2.8f, 1.56f, .08f), displayPanel, false);
+            foreach (var x in new[] { -5.22f, -2.68f })
+                CreatePrimitive(PrimitiveType.Cube, "Voltmeter Backboard Support", station,
+                    new Vector3(x, 1.12f, -5.08f), new Vector3(.055f, .26f, .10f), frame, false);
+            var display = CreateWorldLabel("POTENTIOMETRY · EXP 5", station,
+                new Vector3(stationX, 2.63f, -5.025f), labelRotation, new Color(.62f, 1f, .88f), .018f);
+            display.fontSize = 26;
+            var chart = new GameObject("Daniell Cell EMF Graph").transform;
+            chart.SetParent(station, false);
+            chart.localPosition = new Vector3(stationX, 1.78f, -5.015f);
+            chart.localScale = new Vector3(-2.15f, 2.0f, 1f);
+            CreateWorldLabel("E (V)", station, new Vector3(-2.52f, 1.94f, -5.01f),
+                labelRotation, Color.white, .010f);
+            var highEmfTick = CreateWorldLabel("1.20", station, new Vector3(-2.52f, 1.87f, -5.01f), labelRotation, Color.white, .007f);
+            var midEmfTick = CreateWorldLabel("1.10", station, new Vector3(-2.52f, 1.78f, -5.01f), labelRotation, Color.white, .007f);
+            var lowEmfTick = CreateWorldLabel("1.00", station, new Vector3(-2.52f, 1.69f, -5.01f), labelRotation, Color.white, .007f);
+            var lowQuotientTick = CreateWorldLabel("-6", station, new Vector3(-2.52f, 1.52f, -5.01f), labelRotation, Color.white, .007f);
+            var zeroQuotientTick = CreateWorldLabel("0", station, new Vector3(stationX, 1.52f, -5.01f), labelRotation, Color.white, .007f);
+            var highQuotientTick = CreateWorldLabel("+6", station, new Vector3(-5.28f, 1.52f, -5.01f), labelRotation, Color.white, .007f);
+            CreateWorldLabel("log10(Q)", station, new Vector3(stationX, 1.43f, -5.01f),
+                labelRotation, Color.white, .010f);
             proceduralReferencePropCount++;
 
-            var interaction = new GameObject("Analysis Interaction");
-            interaction.transform.SetParent(analysis, false);
-            interaction.transform.position = new Vector3(5.15f, 1.2f, -1.65f);
+            var interaction = new GameObject("Daniell Cell Voltmeter Interaction");
+            interaction.transform.SetParent(station, false);
+            interaction.transform.position = new Vector3(stationX, 2.03f, -4.82f);
             var collider = interaction.AddComponent<BoxCollider>();
-            collider.size = new Vector3(2.7f, 1.2f, 0.5f);
-            var highlight = CreatePrimitive(
-                PrimitiveType.Cube,
-                "Analysis Focus",
-                interaction.transform,
-                new Vector3(0f, -0.5f, 0f),
-                new Vector3(2.5f, 0.025f, 0.08f),
-                GetMaterial("Focus", LabTheme.Focus, 0f, 0.66f),
-                false);
+            collider.size = new Vector3(2.86f, 1.60f, .50f);
+            var highlight = CreatePrimitive(PrimitiveType.Cube, "Potentiometry Focus", interaction.transform,
+                new Vector3(0f, -.82f, 0f), new Vector3(2.70f, .025f, .06f),
+                GetMaterial("Focus", LabTheme.Focus, 0f, .66f), false);
             var interactable = interaction.AddComponent<AnalysisInteractable>();
             interactable.Initialise(this, highlight);
+            interactable.daniellCell = interaction.AddComponent<VirtualDaniellCell>();
+            interactable.daniellCell.Initialise(display, chart, copperLiquid.GetComponent<Renderer>(),
+                graphAxes, graphPoints, graphLine);
+            interactable.daniellCell.ConfigureCell(this, zincLiquid.GetComponent<Renderer>(),
+                copperLiquid.GetComponent<Renderer>(), zincElectrode.GetComponent<Renderer>(),
+                copperElectrode.GetComponent<Renderer>(), zincLabel, copperLabel,
+                new[] { lowQuotientTick, zeroQuotientTick, highQuotientTick },
+                new[] { highEmfTick, midEmfTick, lowEmfTick });
+        }
+
+        private GameObject CreatePotentiometryLink(Transform parent, string label, Vector3 start, Vector3 end,
+            float radius, Material material)
+        {
+            var direction = end - start;
+            var link = CreatePrimitive(PrimitiveType.Cylinder, label, parent, (start + end) * .5f,
+                new Vector3(radius, direction.magnitude * .5f, radius), material, false);
+            link.transform.localRotation = Quaternion.FromToRotation(Vector3.up, direction.normalized);
+            return link;
         }
 
         private void BuildSink()

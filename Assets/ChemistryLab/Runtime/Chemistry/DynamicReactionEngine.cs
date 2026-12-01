@@ -1145,6 +1145,7 @@ namespace ChemistryLab.Desktop
             Add(result, "calcium-chloride", "CaCl₂", SpeciesKind.Salt, Calcium, Chloride);
             Add(result, "copper-chloride", "CuCl₂", SpeciesKind.Salt, CopperTwo, Chloride);
             Add(result, "iron-sulfate", "FeSO₄", SpeciesKind.Salt, IronTwo, Sulfate);
+            Add(result, "zinc-sulfate", "ZnSO₄", SpeciesKind.Salt, Zinc, Sulfate);
             Add(result, "aluminium-chloride", "AlCl₃", SpeciesKind.Salt, Aluminium, Chloride);
             Add(result, "ammonium-chloride", "NH₄Cl", SpeciesKind.AmmoniumSalt, Ammonium, Chloride);
             Add(result, "sodium-sulfate", "Na₂SO₄", SpeciesKind.Salt, Sodium, Sulfate);

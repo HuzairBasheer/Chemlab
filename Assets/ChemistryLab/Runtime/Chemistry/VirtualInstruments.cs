@@ -116,7 +116,45 @@ namespace ChemistryLab.Desktop
         /// <summary>What the meter shows: stray-light limited, capped at 3.000, rounded to 0.001.</summary>
         public static double MeterAbsorbance(SpectrumSpecies species, double molarity, double pathCm, double wavelengthNm)
         {
-            double a = TrueAbsorbance(species, molarity, pathCm, wavelengthNm);
+            return MeterAbsorbanceFromEpsilon(Epsilon(species, wavelengthNm), molarity, pathCm);
+        }
+
+        /// <summary>Illustrative visible-band estimate from the registry colour; not a measured molar absorptivity.</summary>
+        public static double EstimatedEpsilon(double red, double green, double blue, double wavelengthNm)
+        {
+            var maximum = Math.Max(red, Math.Max(green, blue));
+            var minimum = Math.Min(red, Math.Min(green, blue));
+            var delta = maximum - minimum;
+            if (maximum <= 0d || delta < .035d) return 0d;
+
+            var hue = maximum == red
+                ? ((green - blue) / delta) / 6d
+                : maximum == green
+                    ? (2d + (blue - red) / delta) / 6d
+                    : (4d + (red - green) / delta) / 6d;
+            if (hue < 0d) hue += 1d;
+            hue = (hue + .5d) % 1d;
+            var centre = HueToVisibleWavelength(hue);
+            var saturation = delta / maximum;
+            var sigma = 24d + 32d * (1d - saturation);
+            var epsilon = 500d + 1900d * saturation;
+            var z = (wavelengthNm - centre) / sigma;
+            return epsilon * Math.Exp(-.5d * z * z);
+        }
+
+        private static double HueToVisibleWavelength(double hue)
+        {
+            if (hue < 1d / 6d) return 650d - hue * 420d;
+            if (hue < 1d / 3d) return 580d - (hue - 1d / 6d) * 300d;
+            if (hue < .5d) return 530d - (hue - 1d / 3d) * 240d;
+            if (hue < 2d / 3d) return 490d - (hue - .5d) * 180d;
+            if (hue < 5d / 6d) return 460d - (hue - 2d / 3d) * 180d;
+            return 430d + (hue - 5d / 6d) * 1320d;
+        }
+
+        public static double MeterAbsorbanceFromEpsilon(double epsilon, double molarity, double pathCm)
+        {
+            double a = epsilon * molarity * pathCm;
             double measured = -Math.Log10((Math.Pow(10d, -a) + StrayLight) / (1d + StrayLight));
             if (measured > 3d)
             {

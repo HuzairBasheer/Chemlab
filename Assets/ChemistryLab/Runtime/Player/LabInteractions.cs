@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -297,6 +298,7 @@ namespace ChemistryLab.Desktop
     public sealed class AnalysisInteractable : LabInteractable
     {
         public VirtualSpectrophotometer spectrophotometer;
+        public VirtualDaniellCell daniellCell;
 
         public override string Prompt
         {
@@ -305,6 +307,10 @@ namespace ChemistryLab.Desktop
                 if (spectrophotometer != null && spectrophotometer.SupportsSelectedExperiment)
                 {
                     return spectrophotometer.Prompt;
+                }
+                if (daniellCell != null && daniellCell.SupportsSelectedExperiment)
+                {
+                    return daniellCell.Prompt;
                 }
 
                 return LabLocalization.Text(
@@ -317,6 +323,7 @@ namespace ChemistryLab.Desktop
         {
             base.SetFocused(focused);
             if (spectrophotometer != null) spectrophotometer.SetFocused(focused);
+            if (daniellCell != null) daniellCell.SetFocused(focused);
         }
 
         public override void Interact()
@@ -324,6 +331,11 @@ namespace ChemistryLab.Desktop
             if (spectrophotometer != null && spectrophotometer.SupportsSelectedExperiment)
             {
                 spectrophotometer.Measure();
+                return;
+            }
+            if (daniellCell != null && daniellCell.SupportsSelectedExperiment)
+            {
+                daniellCell.RecordReading();
                 return;
             }
 
@@ -384,6 +396,7 @@ namespace ChemistryLab.Desktop
     {
         private TextMesh display;
         private TextMesh xAxisLabel;
+        private TextMesh yAxisLabel;
         private TextMesh xMinLabel;
         private TextMesh xMaxLabel;
         private TextMesh yMaxLabel;
@@ -396,6 +409,7 @@ namespace ChemistryLab.Desktop
         private Material plotMaterial;
         private Material pointMaterial;
         private Material fitMaterial;
+        private Color defaultPlotColour = Color.white;
         private int standardCount;
         private int standardReadings;
         private double unknownConcentration;
@@ -414,15 +428,31 @@ namespace ChemistryLab.Desktop
         private readonly List<float> graphX = new List<float>();
         private readonly List<float> graphY = new List<float>();
         private string activeExperimentId;
+        private DesktopLabGame game;
+        private ChemicalDefinition activeChemical;
+        private double activeChemicalMolarity;
+        private bool activeChemicalHasReferenceSpectrum;
+        private bool activeChemicalCopperSpectrum;
+        private float concentrationRefreshTime;
+        private int irCompoundIndex;
 
         public bool SupportsSelectedExperiment
+        {
+            get { return true; }
+        }
+
+        private static string CurrentExperimentId
         {
             get
             {
                 var guide = ExperimentGuides.Selected;
-                return guide != null
-                    && (guide.id == "exp-08-beer-lambert" || guide.id == "exp-09-uvvis");
+                return guide == null ? "exp-09-uvvis" : guide.id;
             }
+        }
+
+        public bool IsInfraredMode
+        {
+            get { return activeExperimentId == "exp-10-ir" || CurrentExperimentId == "exp-10-ir"; }
         }
 
         public string Prompt
@@ -436,16 +466,23 @@ namespace ChemistryLab.Desktop
                         "J/L scan wavelength · Shift = 25 nm\nAim at Std 1–5 · E measures calibration point",
                         "J/L scan wavelength · Shift = 25 nm\nAim at Std 1–5 · E measures calibration point");
                 }
+                if (guide != null && guide.id == "exp-10-ir")
+                {
+                    return LabLocalization.Text(
+                        "1–6 choose compound · J/L scan cm⁻¹ · E read band",
+                        "1–6 choose compound · J/L scan cm⁻¹ · E read band");
+                }
 
                 return LabLocalization.Text(
-                    "J/L scan λ · Shift = 25 nm\nSpace or E record · O/P concentration · U sample",
-                    "J/L scan λ · Shift = 25 nm\nSpace or E record · O/P concentration · U sample");
+                    "1–9 select hotbar chemical · U load · J/L wavelength · O/P concentration",
+                    "1–9 select hotbar chemical · U load · J/L wavelength · O/P concentration");
             }
         }
 
         public void Initialise(
             TextMesh instrumentDisplay,
             TextMesh horizontalAxisLabel,
+            TextMesh verticalAxisLabel,
             TextMesh horizontalMinLabel,
             TextMesh horizontalMaxLabel,
             TextMesh verticalMaxLabel,
@@ -460,6 +497,7 @@ namespace ChemistryLab.Desktop
         {
             display = instrumentDisplay;
             xAxisLabel = horizontalAxisLabel;
+            yAxisLabel = verticalAxisLabel;
             xMinLabel = horizontalMinLabel;
             xMaxLabel = horizontalMaxLabel;
             yMaxLabel = verticalMaxLabel;
@@ -471,6 +509,7 @@ namespace ChemistryLab.Desktop
             plotMaterial = plot;
             pointMaterial = points;
             fitMaterial = fit;
+            if (plotMaterial != null) defaultPlotColour = plotMaterial.color;
             unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
             if (display != null) display.text = "READY\nAim at a labeled sample\nPress E to measure";
             UpdateWavelengthKnob();
@@ -482,27 +521,33 @@ namespace ChemistryLab.Desktop
             focused = value;
         }
 
+        public void SetGame(DesktopLabGame owner)
+        {
+            game = owner;
+        }
+
         private void EnsureExperimentState()
         {
-            if (activeExperimentId == ExperimentGuides.Selected.id) return;
-            activeExperimentId = ExperimentGuides.Selected.id;
+            if (activeExperimentId == CurrentExperimentId) return;
+            activeExperimentId = CurrentExperimentId;
             standardCount = 0;
             standardReadings = 0;
             slope = intercept = fitR2 = 0d;
             measureCopper = false;
+            activeChemical = null;
+            activeChemicalHasReferenceSpectrum = false;
             concentrationStep = 4;
-            wavelengthNm = 525f;
+            wavelengthNm = activeExperimentId == "exp-10-ir" ? 1800f : 525f;
             unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
             graphX.Clear();
             graphY.Clear();
             unknownShown = false;
             unknownSelected = false;
+            UpdateSpectrumPlotColour();
             UpdateWavelengthKnob();
-            if (xAxisLabel != null) xAxisLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "c (M)" : "λ (nm)";
-            if (xMinLabel != null) xMinLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "0" : "350";
-            if (xMaxLabel != null) xMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? ".0005" : "900";
-            if (yMaxLabel != null) yMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "1.3" : "2.0";
-            RedrawGraph(false);
+            UpdateSpectrumAxes();
+            if (activeExperimentId == "exp-10-ir") DrawIrSpectrum();
+            else RedrawGraph(false);
         }
 
         public void LoadBeerLambertStandard(double concentration, int standardNumber)
@@ -525,6 +570,10 @@ namespace ChemistryLab.Desktop
         {
             EnsureExperimentState();
             measureCopper = copperSample;
+            activeChemical = null;
+            activeChemicalHasReferenceSpectrum = false;
+            UpdateSpectrumPlotColour();
+            if (yMaxLabel != null) yMaxLabel.text = "2.0";
             concentrationStep = copperSample
                 ? Mathf.Clamp(Mathf.RoundToInt((float)(concentration / .01d)), 1, 10)
                 : Mathf.Clamp(Mathf.RoundToInt((float)(concentration / .0001d)), 1, 8);
@@ -538,29 +587,30 @@ namespace ChemistryLab.Desktop
         public void Measure()
         {
             if (!SupportsSelectedExperiment || display == null) return;
-            if (activeExperimentId != ExperimentGuides.Selected.id)
+            if (activeExperimentId != CurrentExperimentId)
             {
-                activeExperimentId = ExperimentGuides.Selected.id;
+                activeExperimentId = CurrentExperimentId;
                 standardCount = 0;
                 standardReadings = 0;
                 slope = intercept = fitR2 = 0d;
                 measureCopper = false;
+                activeChemical = null;
+                activeChemicalHasReferenceSpectrum = false;
                 concentrationStep = 4;
-                wavelengthNm = 525f;
+                wavelengthNm = activeExperimentId == "exp-10-ir" ? 1800f : 525f;
                 unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
                 graphX.Clear();
                 graphY.Clear();
                 unknownShown = false;
                 UpdateWavelengthKnob();
-                if (xAxisLabel != null) xAxisLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "c (M)" : "λ (nm)";
-                if (xMinLabel != null) xMinLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "0" : "350";
-                if (xMaxLabel != null) xMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? ".0005" : "900";
-                if (yMaxLabel != null) yMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "1.3" : "2.0";
-                RedrawGraph(false);
+                UpdateSpectrumAxes();
+                if (activeExperimentId == "exp-10-ir") DrawIrSpectrum();
+                else RedrawGraph(false);
             }
 
             EnsureExperimentState();
-            if (ExperimentGuides.Selected.id == "exp-08-beer-lambert") MeasureBeerLambert();
+            if (activeExperimentId == "exp-08-beer-lambert") MeasureBeerLambert();
+            else if (activeExperimentId == "exp-10-ir") MeasureIrSpectrum();
             else MeasureSpectrum();
 
             scanTime = LabAccessibility.ReducedMotion ? 0f : .32f;
@@ -624,7 +674,12 @@ namespace ChemistryLab.Desktop
         {
             var species = measureCopper ? SpectrumSpecies.CopperSulfate : SpectrumSpecies.Permanganate;
             var concentration = GetSampleConcentration();
-            var absorbance = SpectrophotometerModel.MeterAbsorbance(species, concentration, 1d, wavelengthNm);
+            var absorbance = GetChemicalSpectrumAbsorbance(species, concentration, wavelengthNm);
+            if (activeChemical != null)
+            {
+                DrawActiveChemicalSpectrum();
+                return;
+            }
             var normalizedWavelength = (wavelengthNm - 350f) / 550f;
             var index = 0;
             while (index < graphX.Count && graphX[index] < normalizedWavelength) index++;
@@ -636,15 +691,87 @@ namespace ChemistryLab.Desktop
             {
                 graphX.Insert(index, normalizedWavelength);
                 graphY.Insert(index, (float)absorbance / 2f);
-                if (graphX.Count > 24)
-                {
-                    graphX.RemoveAt(graphX.Count - 1);
-                    graphY.RemoveAt(graphY.Count - 1);
-                }
             }
             RedrawGraph(false);
             UpdateSpectrumReadout(species, absorbance);
             UpdateCuvetteTint();
+        }
+
+        private void MeasureIrSpectrum()
+        {
+            DrawIrSpectrum();
+            scanTime = LabAccessibility.ReducedMotion ? 0f : .32f;
+            if (beam != null) beam.enabled = scanTime > 0f;
+        }
+
+        private void DrawIrSpectrum()
+        {
+            var compounds = IrSpectrumModel.Compounds;
+            if (compounds.Count == 0) return;
+            irCompoundIndex = Mathf.Clamp(irCompoundIndex, 0, compounds.Count - 1);
+            var compound = compounds[irCompoundIndex];
+            graphX.Clear();
+            graphY.Clear();
+            for (var wavenumber = IrSpectrumModel.MinWavenumber;
+                wavenumber <= IrSpectrumModel.MaxWavenumber; wavenumber += 40d)
+                AddIrGraphPoint(compound, wavenumber);
+            for (var bandIndex = 0; bandIndex < compound.Bands.Length; bandIndex++)
+            {
+                var band = compound.Bands[bandIndex];
+                AddIrGraphPoint(compound, band.Centre - 2d * band.Sigma);
+                AddIrGraphPoint(compound, band.Centre - band.Sigma);
+                AddIrGraphPoint(compound, band.Centre);
+                AddIrGraphPoint(compound, band.Centre + band.Sigma);
+                AddIrGraphPoint(compound, band.Centre + 2d * band.Sigma);
+            }
+            RedrawGraph(false);
+            UpdateIrReadout(compound);
+        }
+
+        private void AddIrGraphPoint(IrCompound compound, double wavenumber)
+        {
+            if (wavenumber < IrSpectrumModel.MinWavenumber || wavenumber > IrSpectrumModel.MaxWavenumber) return;
+            var normalized = (float)((wavenumber - IrSpectrumModel.MinWavenumber)
+                / (IrSpectrumModel.MaxWavenumber - IrSpectrumModel.MinWavenumber));
+            var transmittance = (float)(IrSpectrumModel.TransmittancePercent(compound, wavenumber) / 100d);
+            var index = 0;
+            while (index < graphX.Count && graphX[index] < normalized) index++;
+            if (index < graphX.Count && Mathf.Abs(graphX[index] - normalized) < .000001f)
+            {
+                graphY[index] = transmittance;
+                return;
+            }
+            graphX.Insert(index, normalized);
+            graphY.Insert(index, transmittance);
+        }
+
+        private void UpdateIrReadout(IrCompound compound)
+        {
+            var transmittance = IrSpectrumModel.TransmittancePercent(compound, wavelengthNm);
+            var tolerance = 35d;
+            for (var index = 0; index < compound.Bands.Length; index++)
+            {
+                if (compound.Bands[index].Assignment.IndexOf("broad", StringComparison.OrdinalIgnoreCase) >= 0)
+                    tolerance = Math.Max(tolerance, compound.Bands[index].Sigma * 2d);
+            }
+            var assignment = IrSpectrumModel.AssignmentAt(compound, wavelengthNm, tolerance);
+            display.text = compound.Name + " · " + compound.Formula
+                + "\n" + wavelengthNm.ToString("F0") + " cm⁻¹ · T " + transmittance.ToString("F1") + "%"
+                + "\n" + (assignment ?? "No band near scan setting");
+        }
+
+        private void UpdateSpectrumAxes()
+        {
+            var ir = activeExperimentId == "exp-10-ir";
+            if (xAxisLabel != null) xAxisLabel.text = activeExperimentId == "exp-08-beer-lambert"
+                ? "c (M)" : ir ? "ν (cm⁻¹)" : "λ (nm)";
+            if (yAxisLabel != null) yAxisLabel.text = ir ? "%T" : "A";
+            if (xMinLabel != null) xMinLabel.text = activeExperimentId == "exp-08-beer-lambert"
+                ? "0" : ir ? "400" : "350";
+            if (xMaxLabel != null) xMaxLabel.text = activeExperimentId == "exp-08-beer-lambert"
+                ? ".0005" : ir ? "4000" : "900";
+            if (yMaxLabel != null) yMaxLabel.text = activeExperimentId == "exp-08-beer-lambert"
+                ? "1.3" : ir ? "100" : "2.0";
         }
 
         private void UpdateSpectrumReadout(SpectrumSpecies species, double absorbance)
@@ -661,6 +788,17 @@ namespace ChemistryLab.Desktop
             }
 
             var peakWavelength = peakIndex < 0 ? wavelengthNm : 350f + graphX[peakIndex] * 550f;
+            if (activeChemical != null)
+            {
+                var source = activeChemicalHasReferenceSpectrum ? "REF" : "MODEL";
+                var peak = peakValue <= .001f ? "No visible band"
+                    : (activeChemicalHasReferenceSpectrum ? "Peak " : "Estimated peak ") + peakWavelength.ToString("F0") + " nm";
+                display.text = source + " · " + activeChemical.Formula + " "
+                    + GetSampleConcentration().ToString("F4") + " M\nλ " + wavelengthNm.ToString("F0")
+                    + " nm · A " + absorbance.ToString("F3") + "\n" + peak
+                    + (activeChemicalHasReferenceSpectrum ? " · reference curve" : " · colour estimate");
+                return;
+            }
             display.text = "SPECTRUM · " + (measureCopper ? "CuSO4" : "KMnO4") + " "
                 + GetSampleConcentration().ToString("F4") + " M\nλ " + wavelengthNm.ToString("F0")
                 + " nm · A " + absorbance.ToString("F3") + "\nPeak "
@@ -682,19 +820,22 @@ namespace ChemistryLab.Desktop
             }
 
             if (!focused || !SupportsSelectedExperiment) return;
-            if (activeExperimentId != ExperimentGuides.Selected.id)
+            if (activeExperimentId != CurrentExperimentId)
             {
-                activeExperimentId = ExperimentGuides.Selected.id;
+                activeExperimentId = CurrentExperimentId;
                 standardCount = 0;
                 standardReadings = 0;
                 slope = intercept = fitR2 = 0d;
                 measureCopper = false;
+                activeChemical = null;
+                activeChemicalHasReferenceSpectrum = false;
                 concentrationStep = 4;
                 unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
                 wavelengthNm = 525f;
                 graphX.Clear();
                 graphY.Clear();
                 unknownShown = false;
+                UpdateSpectrumPlotColour();
                 if (xAxisLabel != null) xAxisLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "c (M)" : "λ (nm)";
                 if (xMinLabel != null) xMinLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "0" : "350";
                 if (xMaxLabel != null) xMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? ".0005" : "900";
@@ -703,28 +844,90 @@ namespace ChemistryLab.Desktop
                 UpdateCuvetteTint();
                 display.text = activeExperimentId == "exp-08-beer-lambert"
                     ? "A vs concentration c\nAim at Standard 1–5\nE measures selected standard"
-                    : "A vs wavelength λ (nm)\nJ/L scan · Space records point\nO/P concentration · U sample";
-                RedrawGraph(false);
+                    : activeExperimentId == "exp-10-ir"
+                        ? "IR transmittance · 400–4000 cm⁻¹\n1–6 choose compound · J/L scan\nE reads band assignment"
+                        : "A vs wavelength λ (nm)\nJ/L scan · E/Space measure\nU selected chemical · hold O/P concentration";
+                if (activeExperimentId == "exp-10-ir") DrawIrSpectrum();
+                else RedrawGraph(false);
             }
 
-            if (activeExperimentId == "exp-09-uvvis" && Input.GetKeyDown(KeyCode.Space))
+            if (activeExperimentId != "exp-08-beer-lambert" && Input.GetKeyDown(KeyCode.Space))
             {
                 Measure();
             }
 
-            if (activeExperimentId == "exp-09-uvvis" && Input.GetKeyDown(KeyCode.U))
+            if (activeExperimentId != "exp-08-beer-lambert" && activeExperimentId != "exp-10-ir"
+                && Input.GetKeyDown(KeyCode.U))
             {
-                measureCopper = !measureCopper;
-                concentrationStep = 4;
-                graphX.Clear();
-                graphY.Clear();
-                display.text = (measureCopper ? "CuSO4" : "KMnO4") + " selected\n←/→ wavelength · ↑/↓ c\nE records the graph";
-                UpdateCuvetteTint();
-                RedrawGraph(false);
+                if (game != null && game.SelectedChemical != null)
+                {
+                    activeChemical = game.SelectedChemical;
+                    activeChemicalCopperSpectrum = activeChemical.Id == "copper-sulfate";
+                    activeChemicalHasReferenceSpectrum = activeChemicalCopperSpectrum
+                        || activeChemical.Id == "potassium-permanganate";
+                    activeChemicalMolarity = Mathf.Clamp(
+                        game.SelectedAmountGrams / (float)Mathf.Max(.001f, (float)activeChemical.MolarMass) / .1f,
+                        .0001f, 2f);
+                    concentrationRefreshTime = 0f;
+                    unknownSelected = false;
+                    UpdateSpectrumPlotColour();
+                    DrawActiveChemicalSpectrum();
+                }
+                else
+                {
+                    activeChemical = null;
+                    activeChemicalHasReferenceSpectrum = false;
+                    measureCopper = !measureCopper;
+                    concentrationStep = 4;
+                    UpdateSpectrumPlotColour();
+                    if (yMaxLabel != null) yMaxLabel.text = "2.0";
+                    graphX.Clear();
+                    graphY.Clear();
+                    display.text = (measureCopper ? "CuSO4" : "KMnO4") + " selected\nJ/L wavelength · O/P concentration\nU loads selected chemical";
+                    UpdateCuvetteTint();
+                    RedrawGraph(false);
+                }
             }
 
-            if (activeExperimentId == "exp-09-uvvis")
+            if (activeExperimentId == "exp-10-ir")
             {
+                var compounds = IrSpectrumModel.Compounds;
+                for (var index = 0; index < compounds.Count && index < 6; index++)
+                {
+                    if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + index)))
+                    {
+                        irCompoundIndex = index;
+                        DrawIrSpectrum();
+                        break;
+                    }
+                }
+            }
+
+            if (activeExperimentId != "exp-08-beer-lambert" && activeExperimentId != "exp-10-ir")
+            {
+                if (activeChemical != null)
+                {
+                    var concentrationDirection = (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.P) ? 1f : 0f)
+                        - (Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.O) ? 1f : 0f);
+                    if (concentrationDirection != 0f || Input.GetKeyUp(KeyCode.P) || Input.GetKeyUp(KeyCode.O)
+                        || Input.GetKeyUp(KeyCode.UpArrow) || Input.GetKeyUp(KeyCode.DownArrow))
+                    {
+                        if (concentrationDirection != 0f)
+                        {
+                            activeChemicalMolarity = Mathf.Clamp((float)activeChemicalMolarity
+                                + concentrationDirection * Time.deltaTime * Mathf.Max(.01f, (float)activeChemicalMolarity * .5f),
+                                .0001f, 2f);
+                            concentrationRefreshTime += Time.deltaTime;
+                        }
+                        if (concentrationRefreshTime >= .25f || concentrationDirection == 0f)
+                        {
+                            DrawActiveChemicalSpectrum();
+                            concentrationRefreshTime = 0f;
+                        }
+                    }
+                }
+                else
+                {
                 var concentrationChanged = false;
                 var maxStep = measureCopper ? 10 : 8;
                 if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.P))
@@ -748,18 +951,22 @@ namespace ChemistryLab.Desktop
                     UpdateSpectrumReadout(species, currentA);
                     RedrawGraph(false);
                 }
+                }
             }
 
-            var wavelengthStep = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 25f : 5f;
+            var infraredMode = activeExperimentId == "exp-10-ir";
+            var wavelengthStep = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)
+                ? infraredMode ? 100f : 25f
+                : infraredMode ? 25f : 5f;
             var changed = false;
             if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.J))
             {
-                wavelengthNm = Mathf.Max(350f, wavelengthNm - wavelengthStep);
+                wavelengthNm = Mathf.Max(infraredMode ? 400f : 350f, wavelengthNm - wavelengthStep);
                 changed = true;
             }
             else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.L))
             {
-                wavelengthNm = Mathf.Min(900f, wavelengthNm + wavelengthStep);
+                wavelengthNm = Mathf.Min(infraredMode ? 4000f : 900f, wavelengthNm + wavelengthStep);
                 changed = true;
             }
 
@@ -776,12 +983,13 @@ namespace ChemistryLab.Desktop
                     display.text = "NEW WAVELENGTH\nCalibration cleared\nE records standard 1";
                     RedrawGraph(false);
                 }
+                else if (infraredMode)
+                {
+                    MeasureIrSpectrum();
+                }
                 else
                 {
-                    var species = measureCopper ? SpectrumSpecies.CopperSulfate : SpectrumSpecies.Permanganate;
-                    var concentration = GetSampleConcentration();
-                    var value = SpectrophotometerModel.MeterAbsorbance(species, concentration, 1d, wavelengthNm);
-                    UpdateSpectrumReadout(species, value);
+                    MeasureSpectrum();
                 }
             }
 
@@ -796,19 +1004,75 @@ namespace ChemistryLab.Desktop
         private void UpdateWavelengthKnob()
         {
             if (wavelengthKnob == null) return;
-            var angle = Mathf.Lerp(-135f, 135f, (wavelengthNm - 350f) / 550f);
+            var minimum = activeExperimentId == "exp-10-ir" ? 400f : 350f;
+            var maximum = activeExperimentId == "exp-10-ir" ? 4000f : 900f;
+            var angle = Mathf.Lerp(-135f, 135f, (wavelengthNm - minimum) / (maximum - minimum));
             targetWavelengthRotation = Quaternion.Euler(90f, 0f, angle);
             if (LabAccessibility.ReducedMotion) wavelengthKnob.localRotation = targetWavelengthRotation;
         }
 
         private double GetSampleConcentration()
         {
+            if (activeChemical != null) return activeChemicalMolarity;
             return measureCopper ? concentrationStep * .01d : concentrationStep * .0001d;
+        }
+
+        private void UpdateSpectrumPlotColour()
+        {
+            if (plotMaterial == null) return;
+            var colour = activeExperimentId == "exp-10-ir"
+                ? new Color(.96f, .68f, .24f)
+                : activeChemical != null
+                ? activeChemical.ModelColour
+                : measureCopper ? new Color(.08f, .39f, .91f) : new Color(.58f, .10f, .78f);
+            plotMaterial.color = Color.Lerp(colour, Color.white, .28f);
+            if (activeChemical == null && activeExperimentId == "exp-08-beer-lambert")
+                plotMaterial.color = defaultPlotColour;
+        }
+
+        private double GetChemicalSpectrumAbsorbance(SpectrumSpecies defaultSpecies, double concentration, double wavelength)
+        {
+            if (activeChemical == null)
+                return SpectrophotometerModel.MeterAbsorbance(defaultSpecies, concentration, 1d, wavelength);
+            if (activeChemicalHasReferenceSpectrum)
+            {
+                var species = activeChemicalCopperSpectrum ? SpectrumSpecies.CopperSulfate : SpectrumSpecies.Permanganate;
+                return SpectrophotometerModel.MeterAbsorbance(species, concentration, 1d, wavelength);
+            }
+
+            var epsilon = SpectrophotometerModel.EstimatedEpsilon(activeChemical.ModelColour.r,
+                activeChemical.ModelColour.g, activeChemical.ModelColour.b, wavelength);
+            return SpectrophotometerModel.MeterAbsorbanceFromEpsilon(epsilon, concentration, 1d);
+        }
+
+        private void DrawActiveChemicalSpectrum()
+        {
+            if (activeChemical == null) return;
+            graphX.Clear();
+            graphY.Clear();
+            for (var nm = 350f; nm <= 900f; nm += 20f)
+            {
+                var absorbance = GetChemicalSpectrumAbsorbance(SpectrumSpecies.Permanganate, activeChemicalMolarity, nm);
+                graphX.Add((nm - 350f) / 550f);
+                graphY.Add(Mathf.Clamp01((float)absorbance / 3f));
+            }
+            if (yMaxLabel != null) yMaxLabel.text = "3.0";
+            UpdateCuvetteTint();
+            RedrawGraph(false);
+            UpdateSpectrumReadout(SpectrumSpecies.Permanganate,
+                GetChemicalSpectrumAbsorbance(SpectrumSpecies.Permanganate, activeChemicalMolarity, wavelengthNm));
         }
 
         private void UpdateCuvetteTint()
         {
             if (cuvette == null) return;
+            if (activeChemical != null)
+            {
+                var tintStrength = Mathf.Clamp01((float)activeChemicalMolarity / .5f) * .62f;
+                cuvette.material.color = Color.Lerp(new Color(.86f, .91f, .94f, .28f),
+                    activeChemical.ModelColour, tintStrength);
+                return;
+            }
             var strength = measureCopper ? concentrationStep / 10f : concentrationStep / 8f;
             var low = measureCopper ? new Color(.61f, .80f, .92f, .58f) : new Color(.81f, .61f, .88f, .58f);
             var high = measureCopper ? new Color(.10f, .44f, .92f, .82f) : new Color(.58f, .10f, .78f, .82f);
@@ -924,6 +1188,398 @@ namespace ChemistryLab.Desktop
             var delta = end - start;
             segment.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
             segment.transform.localScale = new Vector3(delta.magnitude, .004f, .008f);
+            segment.GetComponent<Renderer>().sharedMaterial = material;
+            var collider = segment.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+        }
+    }
+
+    public sealed class VirtualDaniellCell : MonoBehaviour
+    {
+        private TextMesh display;
+        private Transform graphRoot;
+        private Renderer anodeSolution;
+        private Renderer cathodeSolution;
+        private Renderer anodeElectrode;
+        private Renderer cathodeElectrode;
+        private TextMesh anodeLabel;
+        private TextMesh cathodeLabel;
+        private TextMesh[] xTickLabels;
+        private TextMesh[] yTickLabels;
+        private DesktopLabGame game;
+        private Material graphAxis;
+        private Material graphPoints;
+        private Material graphLine;
+        private bool focused;
+        private double zincMolarity = .1d;
+        private double copperMolarity = .1d;
+        private double anodePotential = -.76d;
+        private double cathodePotential = .34d;
+        private int anodeElectrons = 2;
+        private int cathodeElectrons = 2;
+        private string anodeFormula = "ZnSO4";
+        private string cathodeFormula = "CuSO4";
+        private string anodeIon = "Zn²+";
+        private string cathodeIon = "Cu²+";
+        private string anodeMetal = "Zn";
+        private string cathodeMetal = "Cu";
+        private Color anodeSolutionColour = new Color(.83f, .91f, .92f, .65f);
+        private Color cathodeSolutionColour = new Color(.08f, .39f, .91f, .76f);
+        private Color anodeMetalColour = new Color(.70f, .75f, .77f);
+        private Color cathodeMetalColour = new Color(.77f, .36f, .19f);
+        private double graphYMinimum;
+        private double graphYMaximum;
+        private float graphRefreshTime;
+        private bool editCathode;
+        private readonly List<float> logRatios = new List<float>();
+        private readonly List<float> voltages = new List<float>();
+
+        public bool SupportsSelectedExperiment
+        {
+            get { return true; }
+        }
+
+        public string Prompt
+        {
+            get
+            {
+                return LabLocalization.Text(
+                    "1–4 anode: Zn/Fe/Cu/Ag · 6–9 cathode: Zn/Fe/Cu/Ag\n←/→ target · U loads hotbar · J/L anode · O/P cathode · Space record",
+                    "1–4 anode: Zn/Fe/Cu/Ag · 6–9 cathode: Zn/Fe/Cu/Ag\n←/→ target · U loads hotbar · J/L anode · O/P cathode · Space record");
+            }
+        }
+
+        public void Initialise(TextMesh instrumentDisplay, Transform chart, Renderer copperSolutionRenderer,
+            Material axes, Material points, Material line)
+        {
+            display = instrumentDisplay;
+            graphRoot = chart;
+            cathodeSolution = copperSolutionRenderer;
+            graphAxis = axes;
+            graphPoints = points;
+            graphLine = line;
+            UpdateGraphScale();
+            UpdateReadout();
+            DrawGraph();
+        }
+
+        public void ConfigureCell(DesktopLabGame owner, Renderer anodeLiquid, Renderer cathodeLiquid,
+            Renderer anodePlate, Renderer cathodePlate, TextMesh leftLabel, TextMesh rightLabel,
+            TextMesh[] xLabels, TextMesh[] yLabels)
+        {
+            game = owner;
+            anodeSolution = anodeLiquid;
+            cathodeSolution = cathodeLiquid;
+            anodeElectrode = anodePlate;
+            cathodeElectrode = cathodePlate;
+            anodeLabel = leftLabel;
+            cathodeLabel = rightLabel;
+            xTickLabels = xLabels;
+            yTickLabels = yLabels;
+            UpdateGraphScale();
+            UpdateCellVisuals();
+            UpdateReadout();
+            DrawGraph();
+        }
+
+        public void SetFocused(bool value)
+        {
+            focused = value;
+            if (focused && SupportsSelectedExperiment) UpdateReadout();
+        }
+
+        public void RecordReading()
+        {
+            if (!SupportsSelectedExperiment) return;
+            logRatios.Add((float)LogReactionQuotient());
+            voltages.Add((float)Math.Round(CalculateEmf(), 3));
+            DrawGraph();
+            UpdateReadout();
+        }
+
+        private void Update()
+        {
+            if (!focused || !SupportsSelectedExperiment) return;
+            if (Input.GetKeyDown(KeyCode.LeftArrow))
+            {
+                editCathode = false;
+                UpdateCellVisuals();
+                UpdateReadout();
+            }
+            else if (Input.GetKeyDown(KeyCode.RightArrow))
+            {
+                editCathode = true;
+                UpdateCellVisuals();
+                UpdateReadout();
+            }
+            if (Input.GetKeyDown(KeyCode.U)) LoadSelectedChemical();
+            if (Input.GetKeyDown(KeyCode.Alpha1)) LoadKnownHalfCell("zinc-sulfate", false);
+            else if (Input.GetKeyDown(KeyCode.Alpha2)) LoadKnownHalfCell("iron-sulfate", false);
+            else if (Input.GetKeyDown(KeyCode.Alpha3)) LoadKnownHalfCell("copper-sulfate", false);
+            else if (Input.GetKeyDown(KeyCode.Alpha4)) LoadKnownHalfCell("silver-nitrate", false);
+            else if (Input.GetKeyDown(KeyCode.Alpha6)) LoadKnownHalfCell("zinc-sulfate", true);
+            else if (Input.GetKeyDown(KeyCode.Alpha7)) LoadKnownHalfCell("iron-sulfate", true);
+            else if (Input.GetKeyDown(KeyCode.Alpha8)) LoadKnownHalfCell("copper-sulfate", true);
+            else if (Input.GetKeyDown(KeyCode.Alpha9)) LoadKnownHalfCell("silver-nitrate", true);
+            var zincDirection = (Input.GetKey(KeyCode.L) ? 1f : 0f) - (Input.GetKey(KeyCode.J) ? 1f : 0f);
+            var copperDirection = (Input.GetKey(KeyCode.P) ? 1f : 0f) - (Input.GetKey(KeyCode.O) ? 1f : 0f);
+            var changed = zincDirection != 0f || copperDirection != 0f;
+            if (changed)
+            {
+                zincMolarity = Mathf.Clamp((float)zincMolarity + zincDirection * Time.deltaTime
+                    * Mathf.Max(.005f, (float)zincMolarity * .5f), .001f, 1f);
+                copperMolarity = Mathf.Clamp((float)copperMolarity + copperDirection * Time.deltaTime
+                    * Mathf.Max(.005f, (float)copperMolarity * .5f), .001f, 1f);
+                UpdateCellVisuals();
+                UpdateReadout();
+                graphRefreshTime += Time.deltaTime;
+                if (graphRefreshTime >= .2f)
+                {
+                    DrawGraph();
+                    graphRefreshTime = 0f;
+                }
+            }
+            if (Input.GetKeyDown(KeyCode.Space)) RecordReading();
+        }
+
+        private void UpdateReadout()
+        {
+            if (display == null) return;
+            var meter = Math.Round(CalculateEmf(), 3);
+            display.text = "A " + anodeFormula + "/" + anodeMetal + " · C " + cathodeFormula + "/" + cathodeMetal + "\n"
+                + anodeIon + " " + zincMolarity.ToString("F3") + " M · "
+                + cathodeIon + " " + copperMolarity.ToString("F3") + " M\n"
+                + "E " + meter.ToString("F3") + " V · model " + CalculateEmf().ToString("F3") + " V\n"
+                + "E vs log10(Q) · " + logRatios.Count + " points";
+        }
+
+        private void UpdateCellVisuals()
+        {
+            if (anodeSolution != null)
+                anodeSolution.material.color = Color.Lerp(new Color(.90f, .94f, .95f, .18f), anodeSolutionColour,
+                    Mathf.Clamp01((float)zincMolarity));
+            if (cathodeSolution != null)
+                cathodeSolution.material.color = Color.Lerp(new Color(.90f, .94f, .95f, .18f), cathodeSolutionColour,
+                    Mathf.Clamp01((float)copperMolarity));
+            if (anodeElectrode != null) anodeElectrode.material.color = anodeMetalColour;
+            if (cathodeElectrode != null) cathodeElectrode.material.color = cathodeMetalColour;
+            if (anodeLabel != null) anodeLabel.text = (editCathode ? "01 · " : "▶ 01 · ") + anodeFormula + "/" + anodeMetal;
+            if (cathodeLabel != null) cathodeLabel.text = (editCathode ? "▶ 02 · " : "02 · ") + cathodeFormula + "/" + cathodeMetal;
+        }
+
+        private void LoadSelectedChemical()
+        {
+            var chemical = game == null ? null : game.SelectedChemical;
+            if (chemical == null)
+            {
+                display.text = "Select a redox salt with keys 1–9, then press U";
+                return;
+            }
+
+            ApplyHalfCellChemical(chemical, editCathode);
+        }
+
+        private void LoadKnownHalfCell(string chemicalId, bool cathode)
+        {
+            var chemical = RuntimeChemicalRegistry.GetChemical(chemicalId);
+            if (chemical != null) ApplyHalfCellChemical(chemical, cathode, .1d);
+        }
+
+        private void ApplyHalfCellChemical(ChemicalDefinition chemical, bool cathode, double? presetMolarity = null)
+        {
+            string ion;
+            string metal;
+            double potential;
+            int electrons;
+            Color metalColour;
+            if (!TryGetRedoxModel(chemical.Id, out ion, out metal, out potential, out electrons, out metalColour))
+            {
+                display.text = "No redox potential model for " + chemical.Formula
+                    + "\nTry ZnSO4, CuSO4, FeSO4, AgNO3 or Zn/Cu/Fe metal";
+                return;
+            }
+
+            var currentFormula = cathode ? cathodeFormula : anodeFormula;
+            if (currentFormula != chemical.Formula)
+            {
+                logRatios.Clear();
+                voltages.Clear();
+            }
+
+            var grams = game == null ? 0f : game.SelectedAmountGrams;
+            var molarity = presetMolarity.HasValue
+                ? Mathf.Clamp((float)presetMolarity.Value, .001f, 1f)
+                : Mathf.Clamp(grams / (float)Mathf.Max(.001f, (float)chemical.MolarMass) / .1f, .001f, 1f);
+            var isMetalElectrode = chemical.ModelKind == ChemicalModelKind.Metal;
+            if (cathode)
+            {
+                cathodeFormula = chemical.Formula;
+                cathodeIon = ion;
+                cathodeMetal = metal;
+                cathodePotential = potential;
+                cathodeElectrons = electrons;
+                if (!isMetalElectrode) cathodeSolutionColour = chemical.ModelColour;
+                cathodeMetalColour = metalColour;
+                if (!isMetalElectrode) copperMolarity = molarity;
+            }
+            else
+            {
+                anodeFormula = chemical.Formula;
+                anodeIon = ion;
+                anodeMetal = metal;
+                anodePotential = potential;
+                anodeElectrons = electrons;
+                if (!isMetalElectrode) anodeSolutionColour = chemical.ModelColour;
+                anodeMetalColour = metalColour;
+                if (!isMetalElectrode) zincMolarity = molarity;
+            }
+
+            UpdateGraphScale();
+            UpdateCellVisuals();
+            DrawGraph();
+            UpdateReadout();
+        }
+
+        private static bool TryGetRedoxModel(string chemicalId, out string ion, out string metal,
+            out double potential, out int electrons, out Color metalColour)
+        {
+            switch (chemicalId)
+            {
+                case "zinc-sulfate":
+                case "zinc":
+                    ion = "Zn²+"; metal = "Zn"; potential = -.76d; electrons = 2;
+                    metalColour = new Color(.70f, .75f, .77f); return true;
+                case "copper-sulfate":
+                case "copper-chloride":
+                case "copper":
+                    ion = "Cu²+"; metal = "Cu"; potential = .34d; electrons = 2;
+                    metalColour = new Color(.77f, .36f, .19f); return true;
+                case "silver-nitrate":
+                    ion = "Ag+"; metal = "Ag"; potential = .80d; electrons = 1;
+                    metalColour = new Color(.82f, .84f, .86f); return true;
+                case "iron-sulfate":
+                case "iron":
+                    ion = "Fe²+"; metal = "Fe"; potential = -.44d; electrons = 2;
+                    metalColour = new Color(.40f, .43f, .39f); return true;
+                default:
+                    ion = metal = string.Empty; potential = 0d; electrons = 0; metalColour = Color.white;
+                    return false;
+            }
+        }
+
+        private int ElectronTransferCount()
+        {
+            return anodeElectrons / GreatestCommonDivisor(anodeElectrons, cathodeElectrons) * cathodeElectrons;
+        }
+
+        private static int GreatestCommonDivisor(int left, int right)
+        {
+            while (right != 0)
+            {
+                var remainder = left % right;
+                left = right;
+                right = remainder;
+            }
+            return Mathf.Max(1, left);
+        }
+
+        private double LogReactionQuotient()
+        {
+            var electrons = ElectronTransferCount();
+            return electrons / (double)anodeElectrons * Math.Log10(zincMolarity)
+                - electrons / (double)cathodeElectrons * Math.Log10(copperMolarity);
+        }
+
+        private double CalculateEmf()
+        {
+            var electrons = ElectronTransferCount();
+            return cathodePotential - anodePotential - .05916d / electrons * LogReactionQuotient();
+        }
+
+        private void UpdateGraphScale()
+        {
+            var centre = cathodePotential - anodePotential;
+            var slope = .05916d / ElectronTransferCount();
+            graphYMinimum = centre - slope * 6d - .015d;
+            graphYMaximum = centre + slope * 6d + .015d;
+            if (xTickLabels != null && xTickLabels.Length == 3)
+            {
+                xTickLabels[0].text = "-6";
+                xTickLabels[1].text = "0";
+                xTickLabels[2].text = "+6";
+            }
+            if (yTickLabels != null && yTickLabels.Length == 3)
+            {
+                yTickLabels[0].text = graphYMaximum.ToString("F2");
+                yTickLabels[1].text = centre.ToString("F2");
+                yTickLabels[2].text = graphYMinimum.ToString("F2");
+            }
+        }
+
+        private void DrawGraph()
+        {
+            if (graphRoot == null) return;
+            for (var i = graphRoot.childCount - 1; i >= 0; i--) Destroy(graphRoot.GetChild(i).gameObject);
+            const float left = -.62f;
+            const float right = .62f;
+            const float bottom = -.12f;
+            const float top = .12f;
+            GraphBlock("EMF graph x-axis", new Vector3(0f, bottom, 0f), new Vector3(right - left, .008f, .008f), graphAxis);
+            GraphBlock("EMF graph y-axis", new Vector3(left, 0f, 0f), new Vector3(.008f, top - bottom, .008f), graphAxis);
+            for (var i = 1; i <= 3; i++)
+            {
+                var x = Mathf.Lerp(left, right, i * .25f);
+                GraphBlock("EMF graph grid", new Vector3(x, 0f, -.002f), new Vector3(.003f, top - bottom, .004f), graphAxis);
+                var y = Mathf.Lerp(bottom, top, i * .25f);
+                GraphBlock("EMF graph horizontal grid", new Vector3(0f, y, -.002f), new Vector3(right - left, .003f, .004f), graphAxis);
+            }
+            GraphSegment(GraphPosition(-6d, CalculateEmfForLogQuotient(-6d)),
+                GraphPosition(6d, CalculateEmfForLogQuotient(6d)), graphLine);
+            GraphBlock("Current predicted EMF", GraphPosition(LogReactionQuotient(), CalculateEmf()),
+                new Vector3(.022f, .022f, .014f), graphPoints);
+            for (var i = 0; i < logRatios.Count; i++)
+            {
+                var point = GraphPosition(logRatios[i], voltages[i]);
+                GraphBlock("Recorded EMF point", point, new Vector3(.014f, .018f, .012f), graphPoints);
+            }
+        }
+
+        private double CalculateEmfForLogQuotient(double logQuotient)
+        {
+            return cathodePotential - anodePotential - .05916d / ElectronTransferCount() * logQuotient;
+        }
+
+        private Vector3 GraphPosition(double logQuotient, double emf)
+        {
+            const float left = -.62f;
+            const float right = .62f;
+            const float bottom = -.12f;
+            const float top = .12f;
+            return new Vector3(Mathf.Lerp(left, right, (float)((logQuotient + 6d) / 12d)),
+                Mathf.Lerp(bottom, top, Mathf.Clamp01((float)((emf - graphYMinimum) / (graphYMaximum - graphYMinimum)))), .006f);
+        }
+
+        private void GraphBlock(string name, Vector3 position, Vector3 scale, Material material)
+        {
+            var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            block.name = name;
+            block.transform.SetParent(graphRoot, false);
+            block.transform.localPosition = position;
+            block.transform.localScale = scale;
+            block.GetComponent<Renderer>().sharedMaterial = material;
+            var collider = block.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+        }
+
+        private void GraphSegment(Vector3 start, Vector3 end, Material material)
+        {
+            var segment = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            segment.name = "EMF graph trace";
+            segment.transform.SetParent(graphRoot, false);
+            segment.transform.localPosition = (start + end) * .5f;
+            var delta = end - start;
+            segment.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+            segment.transform.localScale = new Vector3(delta.magnitude, .004f, .006f);
             segment.GetComponent<Renderer>().sharedMaterial = material;
             var collider = segment.GetComponent<Collider>();
             if (collider != null) Destroy(collider);
@@ -1494,7 +2150,11 @@ namespace ChemistryLab.Desktop
             if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Q))
                 game.Hud.ToggleMissionBoard();
             if (Input.GetKeyDown(KeyCode.Backspace)) DispatchPutAway();
-            for (var slot = 0; slot < 9; slot++)
+            var analysisFocus = focusedInteractable as AnalysisInteractable;
+            var instrumentChoicesFocused = analysisFocus != null
+                && ((analysisFocus.daniellCell != null && analysisFocus.daniellCell.SupportsSelectedExperiment)
+                    || (analysisFocus.spectrophotometer != null && analysisFocus.spectrophotometer.IsInfraredMode));
+            for (var slot = 0; !instrumentChoicesFocused && slot < 9; slot++)
             {
                 if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + slot)))
                 {
