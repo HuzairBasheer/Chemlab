@@ -384,6 +384,8 @@ namespace ChemistryLab.Desktop
                 var guide = ExperimentGuides.Selected;
                 if (guide != null && guide.id == "exp-08-beer-lambert")
                     return LabLocalization.Text("E · Load and measure " + sampleLabel, "E · Load and measure " + sampleLabel);
+                if (guide != null && guide.id == "exp-01-10dq")
+                    return LabLocalization.Text("Use the built-in Ti(III) aqua sample at the spectrometer", "Use the built-in Ti(III) aqua sample at the spectrometer");
                 if (guide != null && guide.id == "exp-09-uvvis")
                     return LabLocalization.Text("E · Load " + sampleLabel + " · then E on instrument to record", "E · Load " + sampleLabel + " · then E on instrument to record");
                 return LabLocalization.Text("Select experiment 8 or 9 first", "Select experiment 8 or 9 first");
@@ -404,6 +406,7 @@ namespace ChemistryLab.Desktop
         {
             if (instrument == null || !instrument.SupportsSelectedExperiment) return;
             var guide = ExperimentGuides.Selected;
+            if (guide != null && guide.id == "exp-01-10dq") return;
             if (guide.id == "exp-08-beer-lambert")
             {
                 if (unknown) instrument.LoadBeerLambertUnknown();
@@ -455,6 +458,8 @@ namespace ChemistryLab.Desktop
         private double activeChemicalMolarity;
         private bool activeChemicalHasReferenceSpectrum;
         private bool activeChemicalCopperSpectrum;
+        private double tenDqMolarity = .01d;
+        private bool tenDqScanComplete;
         private float concentrationRefreshTime;
         private int irCompoundIndex;
 
@@ -493,6 +498,12 @@ namespace ChemistryLab.Desktop
                     return LabLocalization.Text(
                         "1–6 choose compound · J/L scan cm⁻¹ · E read band",
                         "1–6 choose compound · J/L scan cm⁻¹ · E read band");
+                }
+                if (guide != null && guide.id == "exp-01-10dq")
+                {
+                    return LabLocalization.Text(
+                        "Ti(III) aqua model · J/L scan · Shift 25 nm · E/Space read · hold O/P: c (Shift fast)",
+                        "Ti(III) aqua model · J/L scan · Shift 25 nm · E/Space read · hold O/P: c (Shift fast)");
                 }
 
                 return LabLocalization.Text(
@@ -559,7 +570,11 @@ namespace ChemistryLab.Desktop
             activeChemical = null;
             activeChemicalHasReferenceSpectrum = false;
             concentrationStep = 4;
-            wavelengthNm = activeExperimentId == "exp-10-ir" ? 1800f : 525f;
+            wavelengthNm = activeExperimentId == "exp-10-ir" ? 1800f
+                : activeExperimentId == "exp-01-10dq" ? 400f : 525f;
+            tenDqMolarity = .01d;
+            tenDqScanComplete = false;
+            concentrationRefreshTime = 0f;
             unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
             graphX.Clear();
             graphY.Clear();
@@ -619,7 +634,11 @@ namespace ChemistryLab.Desktop
                 activeChemical = null;
                 activeChemicalHasReferenceSpectrum = false;
                 concentrationStep = 4;
-                wavelengthNm = activeExperimentId == "exp-10-ir" ? 1800f : 525f;
+                wavelengthNm = activeExperimentId == "exp-10-ir" ? 1800f
+                    : activeExperimentId == "exp-01-10dq" ? 400f : 525f;
+                tenDqMolarity = .01d;
+                tenDqScanComplete = false;
+                concentrationRefreshTime = 0f;
                 unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
                 graphX.Clear();
                 graphY.Clear();
@@ -694,29 +713,75 @@ namespace ChemistryLab.Desktop
 
         private void MeasureSpectrum()
         {
+            var tenDqMode = activeExperimentId == "exp-01-10dq";
             var species = measureCopper ? SpectrumSpecies.CopperSulfate : SpectrumSpecies.Permanganate;
             var concentration = GetSampleConcentration();
-            var absorbance = GetChemicalSpectrumAbsorbance(species, concentration, wavelengthNm);
+            var absorbance = tenDqMode
+                ? GetTenDqAbsorbance(concentration, wavelengthNm)
+                : GetChemicalSpectrumAbsorbance(species, concentration, wavelengthNm);
             if (activeChemical != null)
             {
                 DrawActiveChemicalSpectrum();
                 return;
             }
-            var normalizedWavelength = (wavelengthNm - 350f) / 550f;
+            var normalizedWavelength = tenDqMode
+                ? (wavelengthNm - 400f) / 400f
+                : (wavelengthNm - 350f) / 550f;
             var index = 0;
             while (index < graphX.Count && graphX[index] < normalizedWavelength) index++;
             if (index < graphX.Count && Mathf.Abs(graphX[index] - normalizedWavelength) < .0001f)
             {
-                graphY[index] = (float)absorbance / 2f;
+                graphY[index] = (float)absorbance / (tenDqMode ? 1.2f : 2f);
             }
             else
             {
                 graphX.Insert(index, normalizedWavelength);
-                graphY.Insert(index, (float)absorbance / 2f);
+                graphY.Insert(index, (float)absorbance / (tenDqMode ? 1.2f : 2f));
             }
             RedrawGraph(false);
-            UpdateSpectrumReadout(species, absorbance);
+            if (tenDqMode) UpdateTenDqReadout(absorbance);
+            else UpdateSpectrumReadout(species, absorbance);
             UpdateCuvetteTint();
+        }
+
+        private static double GetTenDqAbsorbance(double molarity, double wavelength)
+        {
+            var offset = (wavelength - 500d) / 55d;
+            var epsilon = 60d * Math.Exp(-.5d * offset * offset);
+            return SpectrophotometerModel.MeterAbsorbanceFromEpsilon(epsilon, molarity, 1d);
+        }
+
+        private void UpdateTenDqReadout(double absorbance)
+        {
+            var minimumWavelength = float.MaxValue;
+            var maximumWavelength = float.MinValue;
+            var peakIndex = -1;
+            var peakValue = -1f;
+            for (var index = 0; index < graphX.Count; index++)
+            {
+                var wavelength = 400f + graphX[index] * 400f;
+                minimumWavelength = Mathf.Min(minimumWavelength, wavelength);
+                maximumWavelength = Mathf.Max(maximumWavelength, wavelength);
+                if (graphY[index] <= peakValue) continue;
+                peakIndex = index;
+                peakValue = graphY[index];
+            }
+
+            tenDqScanComplete = graphX.Count >= 8 && minimumWavelength <= 405f && maximumWavelength >= 795f;
+            var prefix = "Ti(III) aqua · " + tenDqMolarity.ToString("F4") + " M\n"
+                + "λ " + wavelengthNm.ToString("F0") + " nm · A " + absorbance.ToString("F3") + "\n";
+            if (!tenDqScanComplete || peakIndex < 0)
+            {
+                display.text = prefix + "λmax pending · scan the full 400–800 nm range\n"
+                    + graphX.Count + " readings";
+                return;
+            }
+
+            var peakWavelength = 400f + graphX[peakIndex] * 400f;
+            var tenDqCm = 10000000d / peakWavelength;
+            display.text = prefix + "λmax " + peakWavelength.ToString("F0") + " nm · "
+                + tenDqCm.ToString("F0") + " cm⁻¹\n10Dq " + (tenDqCm * .01196d).ToString("F1")
+                + " kJ/mol · " + graphX.Count + " readings";
         }
 
         private void MeasureIrSpectrum()
@@ -785,15 +850,16 @@ namespace ChemistryLab.Desktop
         private void UpdateSpectrumAxes()
         {
             var ir = activeExperimentId == "exp-10-ir";
+            var tenDqMode = activeExperimentId == "exp-01-10dq";
             if (xAxisLabel != null) xAxisLabel.text = activeExperimentId == "exp-08-beer-lambert"
                 ? "c (M)" : ir ? "ν (cm⁻¹)" : "λ (nm)";
             if (yAxisLabel != null) yAxisLabel.text = ir ? "%T" : "A";
             if (xMinLabel != null) xMinLabel.text = activeExperimentId == "exp-08-beer-lambert"
-                ? "0" : ir ? "400" : "350";
+                ? "0" : ir || tenDqMode ? "400" : "350";
             if (xMaxLabel != null) xMaxLabel.text = activeExperimentId == "exp-08-beer-lambert"
-                ? ".0005" : ir ? "4000" : "900";
+                ? ".0005" : ir ? "4000" : tenDqMode ? "800" : "900";
             if (yMaxLabel != null) yMaxLabel.text = activeExperimentId == "exp-08-beer-lambert"
-                ? "1.3" : ir ? "100" : "2.0";
+                ? "1.3" : ir ? "100" : tenDqMode ? "1.2" : "2.0";
         }
 
         private void UpdateSpectrumReadout(SpectrumSpecies species, double absorbance)
@@ -853,21 +919,24 @@ namespace ChemistryLab.Desktop
                 activeChemicalHasReferenceSpectrum = false;
                 concentrationStep = 4;
                 unknownConcentration = UnityEngine.Random.Range(.00015f, .00046f);
-                wavelengthNm = 525f;
+                wavelengthNm = activeExperimentId == "exp-10-ir" ? 1800f
+                    : activeExperimentId == "exp-01-10dq" ? 400f : 525f;
+                tenDqMolarity = .01d;
+                tenDqScanComplete = false;
+                concentrationRefreshTime = 0f;
                 graphX.Clear();
                 graphY.Clear();
                 unknownShown = false;
                 UpdateSpectrumPlotColour();
-                if (xAxisLabel != null) xAxisLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "c (M)" : "λ (nm)";
-                if (xMinLabel != null) xMinLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "0" : "350";
-                if (xMaxLabel != null) xMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? ".0005" : "900";
-                if (yMaxLabel != null) yMaxLabel.text = activeExperimentId == "exp-08-beer-lambert" ? "1.3" : "2.0";
+                UpdateSpectrumAxes();
                 UpdateWavelengthKnob();
                 UpdateCuvetteTint();
                 display.text = activeExperimentId == "exp-08-beer-lambert"
                     ? "A vs concentration c\nAim at Standard 1–5\nE measures selected standard"
                     : activeExperimentId == "exp-10-ir"
                         ? "IR transmittance · 400–4000 cm⁻¹\n1–6 choose compound · J/L scan\nE reads band assignment"
+                        : activeExperimentId == "exp-01-10dq"
+                            ? "MODEL Ti(III) aqua · " + tenDqMolarity.ToString("F3") + " M\nScan 400–800 nm with J/L (Shift 25 nm)\nHold O/P to adjust concentration · E records"
                         : "A vs wavelength λ (nm)\nJ/L scan · E/Space measure\nU selected chemical · hold O/P concentration";
                 if (activeExperimentId == "exp-10-ir") DrawIrSpectrum();
                 else RedrawGraph(false);
@@ -879,6 +948,7 @@ namespace ChemistryLab.Desktop
             }
 
             if (activeExperimentId != "exp-08-beer-lambert" && activeExperimentId != "exp-10-ir"
+                && activeExperimentId != "exp-01-10dq"
                 && Input.GetKeyDown(KeyCode.U))
             {
                 if (game != null && game.SelectedChemical != null)
@@ -925,7 +995,41 @@ namespace ChemistryLab.Desktop
                 }
             }
 
-            if (activeExperimentId != "exp-08-beer-lambert" && activeExperimentId != "exp-10-ir")
+            if (activeExperimentId == "exp-01-10dq")
+            {
+                var concentrationDirection = (Input.GetKey(KeyCode.P) ? 1f : 0f)
+                    - (Input.GetKey(KeyCode.O) ? 1f : 0f);
+                if (concentrationDirection != 0f)
+                {
+                    var rate = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? .01d : .002d;
+                    var updated = Math.Max(.001d, Math.Min(.02d,
+                        tenDqMolarity + concentrationDirection * rate * Time.deltaTime));
+                    if (Math.Abs(updated - tenDqMolarity) > .0000001d)
+                    {
+                        tenDqMolarity = updated;
+                        if (graphX.Count > 0)
+                        {
+                            graphX.Clear();
+                            graphY.Clear();
+                            tenDqScanComplete = false;
+                            RedrawGraph(false);
+                        }
+                        UpdateCuvetteTint();
+                    }
+                    concentrationRefreshTime += Time.deltaTime;
+                    if (concentrationRefreshTime >= .08f)
+                    {
+                        UpdateTenDqReadout(GetTenDqAbsorbance(tenDqMolarity, wavelengthNm));
+                        concentrationRefreshTime = 0f;
+                    }
+                }
+                else if (Input.GetKeyUp(KeyCode.P) || Input.GetKeyUp(KeyCode.O))
+                {
+                    UpdateTenDqReadout(GetTenDqAbsorbance(tenDqMolarity, wavelengthNm));
+                    concentrationRefreshTime = 0f;
+                }
+            }
+            else if (activeExperimentId != "exp-08-beer-lambert" && activeExperimentId != "exp-10-ir")
             {
                 if (activeChemical != null)
                 {
@@ -977,18 +1081,19 @@ namespace ChemistryLab.Desktop
             }
 
             var infraredMode = activeExperimentId == "exp-10-ir";
+            var tenDqMode = activeExperimentId == "exp-01-10dq";
             var wavelengthStep = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)
                 ? infraredMode ? 100f : 25f
                 : infraredMode ? 25f : 5f;
             var changed = false;
             if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.J))
             {
-                wavelengthNm = Mathf.Max(infraredMode ? 400f : 350f, wavelengthNm - wavelengthStep);
+                wavelengthNm = Mathf.Max(infraredMode || tenDqMode ? 400f : 350f, wavelengthNm - wavelengthStep);
                 changed = true;
             }
             else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.L))
             {
-                wavelengthNm = Mathf.Min(infraredMode ? 4000f : 900f, wavelengthNm + wavelengthStep);
+                wavelengthNm = Mathf.Min(infraredMode ? 4000f : tenDqMode ? 800f : 900f, wavelengthNm + wavelengthStep);
                 changed = true;
             }
 
@@ -1026,8 +1131,9 @@ namespace ChemistryLab.Desktop
         private void UpdateWavelengthKnob()
         {
             if (wavelengthKnob == null) return;
-            var minimum = activeExperimentId == "exp-10-ir" ? 400f : 350f;
-            var maximum = activeExperimentId == "exp-10-ir" ? 4000f : 900f;
+            var minimum = activeExperimentId == "exp-10-ir" || activeExperimentId == "exp-01-10dq" ? 400f : 350f;
+            var maximum = activeExperimentId == "exp-10-ir" ? 4000f
+                : activeExperimentId == "exp-01-10dq" ? 800f : 900f;
             var angle = Mathf.Lerp(-135f, 135f, (wavelengthNm - minimum) / (maximum - minimum));
             targetWavelengthRotation = Quaternion.Euler(90f, 0f, angle);
             if (LabAccessibility.ReducedMotion) wavelengthKnob.localRotation = targetWavelengthRotation;
@@ -1035,6 +1141,7 @@ namespace ChemistryLab.Desktop
 
         private double GetSampleConcentration()
         {
+            if (activeExperimentId == "exp-01-10dq") return tenDqMolarity;
             if (activeChemical != null) return activeChemicalMolarity;
             return measureCopper ? concentrationStep * .01d : concentrationStep * .0001d;
         }
@@ -1088,6 +1195,13 @@ namespace ChemistryLab.Desktop
         private void UpdateCuvetteTint()
         {
             if (cuvette == null) return;
+            if (activeExperimentId == "exp-01-10dq")
+            {
+                var tenDqTintStrength = Mathf.Clamp01((float)(tenDqMolarity / .02d));
+                cuvette.material.color = Color.Lerp(new Color(.88f, .91f, .95f, .35f),
+                    new Color(.47f, .34f, .73f, .82f), tenDqTintStrength);
+                return;
+            }
             if (activeChemical != null)
             {
                 var tintStrength = Mathf.Clamp01((float)activeChemicalMolarity / .5f) * .62f;

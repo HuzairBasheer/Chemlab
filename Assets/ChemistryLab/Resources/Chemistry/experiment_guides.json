@@ -34,7 +34,7 @@
       "id": "exp-01-10dq",
       "number": 1,
       "title": "Measurement of 10Dq by Spectrophotometric Method",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Find the crystal field splitting energy (10Dq) of a transition metal aqua complex from its absorption maximum.",
       "theory": "In an octahedral complex the d orbitals split into t2g and eg sets. For a d1 ion such as [Ti(H2O)6]3+ the single visible absorption is the t2g to eg transition, so 10Dq = 1 / lambda_max.",
       "apparatus": [
@@ -130,7 +130,7 @@
       "id": "exp-04-cell-constant",
       "number": 4,
       "title": "Determination of Cell Constant and Conductance of Solutions",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Find the cell constant of a conductivity cell using standard KCl, then use it to find the conductivity of other solutions.",
       "theory": "The conductance G of a solution depends on the cell geometry: kappa = K x G, where K = l/A is the cell constant. K is found with a solution of known conductivity.",
       "apparatus": [
@@ -162,7 +162,7 @@
       "id": "exp-05-potentiometry",
       "number": 5,
       "title": "Potentiometry: Redox Potentials and EMFs",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Measure the EMF of a Zn-Cu cell and compare it with the value from the Nernst equation.",
       "theory": "The EMF of a cell is E(cell) = E(cathode) - E(anode). For Cu2+ + Zn giving Cu + Zn2+, E0 = 1.10 V and E = E0 - (0.0592 / 2) x log([Zn2+] / [Cu2+]) at 25 C.",
       "apparatus": [
