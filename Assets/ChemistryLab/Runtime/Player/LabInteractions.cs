@@ -131,6 +131,12 @@ namespace ChemistryLab.Desktop
                         "E · Inspect reaction vessel");
                 }
 
+                if (Game.IsDichromateTitrationActive(Station))
+                {
+                    return LabLocalization.Text("T · Dispense K₂Cr₂O₇ · C · Clear vessel",
+                        "T · Dispense K₂Cr₂O₇ · C · Clear vessel");
+                }
+
                 if (Game.SelectedChemical != null)
                 {
                     if (DesktopLabGame.StudentMode)
@@ -299,6 +305,7 @@ namespace ChemistryLab.Desktop
     {
         public VirtualSpectrophotometer spectrophotometer;
         public VirtualDaniellCell daniellCell;
+        public VirtualConductivityCell conductivityCell;
 
         public override string Prompt
         {
@@ -312,6 +319,14 @@ namespace ChemistryLab.Desktop
                 {
                     return daniellCell.Prompt;
                 }
+                if (conductivityCell != null && conductivityCell.SupportsSelectedExperiment)
+                {
+                    return conductivityCell.Prompt;
+                }
+                if (conductivityCell != null)
+                {
+                    return conductivityCell.Prompt;
+                }
 
                 return LabLocalization.Text(
                     "E · Open physical and chemical data",
@@ -324,6 +339,7 @@ namespace ChemistryLab.Desktop
             base.SetFocused(focused);
             if (spectrophotometer != null) spectrophotometer.SetFocused(focused);
             if (daniellCell != null) daniellCell.SetFocused(focused);
+            if (conductivityCell != null) conductivityCell.SetFocused(focused);
         }
 
         public override void Interact()
@@ -338,6 +354,12 @@ namespace ChemistryLab.Desktop
                 daniellCell.RecordReading();
                 return;
             }
+            if (conductivityCell != null && conductivityCell.SupportsSelectedExperiment)
+            {
+                conductivityCell.MeasureSelected();
+                return;
+            }
+            if (conductivityCell != null) return;
 
             if (Game != null)
             {
@@ -1586,6 +1608,300 @@ namespace ChemistryLab.Desktop
         }
     }
 
+    public sealed class VirtualConductivityCell : MonoBehaviour
+    {
+        private static readonly string[] SolutionNames = { "KCl std", "NaCl", "NaCl", "NaCl", "HCl" };
+        private readonly double[] solutionMolarities = { .01d, .001d, .01d, .1d, .01d };
+        private static readonly ConductivitySolute[] Solutes =
+        {
+            ConductivitySolute.KCl, ConductivitySolute.NaCl, ConductivitySolute.NaCl,
+            ConductivitySolute.NaCl, ConductivitySolute.HCl
+        };
+        private readonly bool[] measured = new bool[5];
+        private readonly double[] conductances = new double[5];
+        private readonly List<Vector2>[] graphReadings =
+        {
+            new List<Vector2>(), new List<Vector2>(), new List<Vector2>()
+        };
+        private TextMesh display;
+        private Transform graphRoot;
+        private Material graphAxis;
+        private Material[] graphSeries;
+        private static Font graphLabelFont;
+        private double trueCellConstant;
+        private int selectedSolution;
+        private bool focused;
+        private bool calculated;
+        private bool lastSupportedState;
+        private double calculatedCellConstant;
+        private float concentrationRefreshTime;
+
+        public bool SupportsSelectedExperiment
+        {
+            get
+            {
+                var guide = ExperimentGuides.Selected;
+                return guide != null && guide.id == "exp-04-cell-constant";
+            }
+        }
+
+        public string Prompt
+        {
+            get
+            {
+                if (!SupportsSelectedExperiment)
+                {
+                    return LabLocalization.Text(
+                        "Select Experiment 4 in Tab to activate this station",
+                        "Select Experiment 4 in Tab to activate this station");
+                }
+                var sampleHint = selectedSolution == 0
+                    ? LabLocalization.Text("KCl #1 fixed", "KCl #1 fixed")
+                    : LabLocalization.Text("hold J/L adjusts c · Shift fast", "hold J/L adjusts c · Shift fast");
+                return LabLocalization.Text("Exp 4 · 1–5 samples · ", "Exp 4 · 1–5 samples · ")
+                    + sampleHint
+                    + LabLocalization.Text(" · E measure · Space calculates K from #1", " · E measure · Space calculates K from #1");
+            }
+        }
+
+        public void Initialise(TextMesh instrumentDisplay, Transform chart, Material axes, Material[] series)
+        {
+            display = instrumentDisplay;
+            graphRoot = chart;
+            graphAxis = axes;
+            graphSeries = series;
+            trueCellConstant = UnityEngine.Random.Range(80, 121) / 100d;
+            lastSupportedState = SupportsSelectedExperiment;
+            RefreshDisplay();
+            DrawGraphs();
+        }
+
+        public void SetFocused(bool value)
+        {
+            focused = value;
+            if (value) RefreshDisplay();
+        }
+
+        private void Update()
+        {
+            var supported = SupportsSelectedExperiment;
+            if (supported != lastSupportedState)
+            {
+                lastSupportedState = supported;
+                RefreshDisplay();
+                DrawGraphs();
+            }
+            if (!focused || !supported) return;
+            for (var index = 0; index < 5; index++)
+            {
+                if (!Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + index))) continue;
+                selectedSolution = index;
+                RefreshDisplay();
+                break;
+            }
+            if (selectedSolution != 0)
+            {
+                var direction = (Input.GetKey(KeyCode.L) ? 1 : 0)
+                    - (Input.GetKey(KeyCode.J) ? 1 : 0);
+                if (direction != 0)
+                {
+                    var rate = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? .10d : .01d;
+                    solutionMolarities[selectedSolution] = Math.Max(.001d, Math.Min(.100d,
+                        solutionMolarities[selectedSolution] + direction * rate * Time.deltaTime));
+                    measured[selectedSolution] = false;
+                    conductances[selectedSolution] = 0d;
+                    concentrationRefreshTime += Time.deltaTime;
+                    if (concentrationRefreshTime >= .08f)
+                    {
+                        RefreshDisplay();
+                        concentrationRefreshTime = 0f;
+                    }
+                }
+            }
+            if (Input.GetKeyDown(KeyCode.Space)) CalculateCellConstant();
+        }
+
+        public void MeasureSelected()
+        {
+            if (!SupportsSelectedExperiment || display == null) return;
+            measured[selectedSolution] = true;
+            conductances[selectedSolution] = ConductivityModel.MeterConductanceMilliSiemens(
+                Solutes[selectedSolution], solutionMolarities[selectedSolution], trueCellConstant);
+            graphReadings[(int)Solutes[selectedSolution]].Add(new Vector2(
+                (float)solutionMolarities[selectedSolution], (float)conductances[selectedSolution]));
+            RefreshDisplay();
+            DrawGraphs();
+        }
+
+        private void CalculateCellConstant()
+        {
+            if (!measured[0] || conductances[0] <= 0d)
+            {
+                display.text = "K — · select #1 and press E to read KCl";
+                return;
+            }
+            calculatedCellConstant = 1.413d / conductances[0];
+            calculated = true;
+            RefreshDisplay();
+            DrawGraphs();
+        }
+
+        private void RefreshDisplay()
+        {
+            if (display == null) return;
+            if (!SupportsSelectedExperiment)
+            {
+                display.text = "CONDUCTIVITY CELL · IDLE";
+                return;
+            }
+            var text = new System.Text.StringBuilder(420);
+            text.Append("CONDUCTIVITY · 25 °C\n# SAMPLE    c/M     G/mS     κ/mS·cm⁻¹   Λ/S·cm²·mol⁻¹\n");
+            for (var index = 0; index < SolutionNames.Length; index++)
+            {
+                text.Append(index == selectedSolution ? ">" : " ").Append(index + 1).Append(' ')
+                    .Append(SolutionNames[index].PadRight(9))
+                    .Append(solutionMolarities[index].ToString("0.0000").PadRight(9))
+                    .Append(measured[index] ? conductances[index].ToString("0.000").PadRight(9) : "—        ");
+                if (calculated && measured[index])
+                {
+                    var conductivity = calculatedCellConstant * conductances[index];
+                    text.Append(conductivity.ToString("0.000").PadRight(11))
+                        .Append((conductivity / solutionMolarities[index]).ToString("0.0"));
+                }
+                else text.Append("—          —");
+                text.Append('\n');
+            }
+            text.Append("Selected: ").Append(selectedSolution + 1).Append(" · ")
+                .Append(SolutionNames[selectedSolution]).Append('\n');
+            if (calculated)
+            {
+                var error = Math.Abs(calculatedCellConstant - trueCellConstant) / trueCellConstant * 100d;
+                text.Append("K ").Append(calculatedCellConstant.ToString("0.00"))
+                    .Append(" cm⁻¹ · true ").Append(trueCellConstant.ToString("0.00"))
+                    .Append(" · error ").Append(error.ToString("0.0")).Append('%');
+            }
+            else text.Append("K — · measure KCl standard (#1)");
+            display.text = text.ToString();
+        }
+
+        private void DrawGraphs()
+        {
+            if (graphRoot == null || graphAxis == null || graphSeries == null) return;
+            for (var child = graphRoot.childCount - 1; child >= 0; child--)
+                Destroy(graphRoot.GetChild(child).gameObject);
+            if (!SupportsSelectedExperiment) return;
+
+            DrawPlot("Conductance", .105f, false);
+            DrawPlot("Molar conductivity", -.145f, true);
+        }
+
+        private void DrawPlot(string name, float centreY, bool molarConductivity)
+        {
+            const float left = -1.05f;
+            const float right = 1.05f;
+            const float halfHeight = .075f;
+            var maximum = .1d;
+            for (var series = 0; series < graphReadings.Length; series++)
+            for (var point = 0; point < graphReadings[series].Count; point++)
+            {
+                var reading = graphReadings[series][point];
+                var value = molarConductivity
+                    ? (calculated ? calculatedCellConstant * reading.y / reading.x : 0d)
+                    : reading.y;
+                maximum = Math.Max(maximum, value);
+            }
+            maximum = molarConductivity
+                ? Math.Ceiling(maximum / 50d) * 50d
+                : Math.Ceiling(maximum / 5d) * 5d;
+
+            GraphBlock(name + " x-axis", new Vector3(0f, centreY - halfHeight, .006f),
+                new Vector3(right - left, .008f, .008f), graphAxis);
+            GraphBlock(name + " y-axis", new Vector3(left, centreY, .006f),
+                new Vector3(.008f, halfHeight * 2f, .008f), graphAxis);
+            GraphText("0", new Vector3(left - .055f, centreY - halfHeight, .014f));
+            GraphText((maximum * .5d).ToString(molarConductivity ? "0" : "0.0"),
+                new Vector3(left - .055f, centreY, .014f));
+            GraphText(maximum.ToString(molarConductivity ? "0" : "0.0"),
+                new Vector3(left - .055f, centreY + halfHeight, .014f));
+            for (var tick = 1; tick <= 3; tick++)
+            {
+                var x = Mathf.Lerp(left, right, tick * .25f);
+                GraphBlock(name + " vertical grid", new Vector3(x, centreY, .002f),
+                    new Vector3(.003f, halfHeight * 2f, .004f), graphAxis);
+                if (tick == 2)
+                    GraphBlock(name + " horizontal grid", new Vector3(0f, centreY, .002f),
+                        new Vector3(right - left, .003f, .004f), graphAxis);
+            }
+
+            for (var series = 0; series < graphReadings.Length; series++)
+            {
+                var readings = new List<Vector2>(graphReadings[series]);
+                readings.Sort((a, b) => a.x.CompareTo(b.x));
+                Vector3 previous = Vector3.zero;
+                var hasPrevious = false;
+                for (var i = 0; i < readings.Count; i++)
+                {
+                    var reading = readings[i];
+                    var value = molarConductivity
+                        ? (calculated ? calculatedCellConstant * reading.y / reading.x : 0d)
+                        : reading.y;
+                    var position = new Vector3(
+                        Mathf.Lerp(left, right, Mathf.Clamp01(reading.x / .1f)),
+                        centreY - halfHeight + halfHeight * 2f * Mathf.Clamp01((float)(value / maximum)), .012f);
+                    if (molarConductivity && !calculated) continue;
+                    if (hasPrevious) GraphSegment(name + " series trace", previous, position, graphSeries[series]);
+                    GraphBlock(name + " reading", position, new Vector3(.024f, .024f, .018f), graphSeries[series]);
+                    previous = position;
+                    hasPrevious = true;
+                }
+            }
+        }
+
+        private void GraphBlock(string name, Vector3 position, Vector3 scale, Material material)
+        {
+            var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            block.name = name;
+            block.transform.SetParent(graphRoot, false);
+            block.transform.localPosition = position;
+            block.transform.localScale = scale;
+            block.GetComponent<Renderer>().sharedMaterial = material;
+            var collider = block.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+        }
+
+        private void GraphSegment(string name, Vector3 start, Vector3 end, Material material)
+        {
+            var segment = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            segment.name = name;
+            segment.transform.SetParent(graphRoot, false);
+            segment.transform.localPosition = (start + end) * .5f;
+            var delta = end - start;
+            segment.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+            segment.transform.localScale = new Vector3(delta.magnitude, .006f, .006f);
+            segment.GetComponent<Renderer>().sharedMaterial = material;
+            var collider = segment.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+        }
+
+        private void GraphText(string content, Vector3 position)
+        {
+            var label = new GameObject("Conductivity graph axis label");
+            label.transform.SetParent(graphRoot, false);
+            label.transform.localPosition = position;
+            label.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            var text = label.AddComponent<TextMesh>();
+            text.text = content;
+            if (graphLabelFont == null) graphLabelFont = LabTheme.CreateMonoFont(24);
+            text.font = graphLabelFont;
+            text.fontSize = 24;
+            text.characterSize = .010f;
+            text.anchor = TextAnchor.MiddleCenter;
+            text.alignment = TextAlignment.Center;
+            text.color = new Color(.86f, .91f, .92f);
+            label.GetComponent<MeshRenderer>().sharedMaterial = text.font.material;
+        }
+    }
+
     public sealed class ElementTileInteractable : LabInteractable
     {
         public int AtomicNumber { get; set; }
@@ -2153,7 +2469,8 @@ namespace ChemistryLab.Desktop
             var analysisFocus = focusedInteractable as AnalysisInteractable;
             var instrumentChoicesFocused = analysisFocus != null
                 && ((analysisFocus.daniellCell != null && analysisFocus.daniellCell.SupportsSelectedExperiment)
-                    || (analysisFocus.spectrophotometer != null && analysisFocus.spectrophotometer.IsInfraredMode));
+                    || (analysisFocus.spectrophotometer != null && analysisFocus.spectrophotometer.IsInfraredMode)
+                    || (analysisFocus.conductivityCell != null && analysisFocus.conductivityCell.SupportsSelectedExperiment));
             for (var slot = 0; !instrumentChoicesFocused && slot < 9; slot++)
             {
                 if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + slot)))

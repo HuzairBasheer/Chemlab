@@ -111,6 +111,12 @@ namespace ChemistryLab.Desktop
         private TitrationSession displayedTitrationSession;
         private ConductometricSession displayedConductometricSession;
         private double displayedTitrationPH = 7d;
+        private bool displayedDichromateTitration;
+        private double displayedDichromateReadingMl;
+        private bool displayedDichromateEndpoint;
+        private double displayedDichromateResultNormality;
+        private double displayedDichromateTrueNormality;
+        private double displayedDichromateError;
         private GameObject conductometricPanel;
         private GameObject conductometricGraphPanel;
         private RectTransform conductometricGraphDrawings;
@@ -743,6 +749,7 @@ namespace ChemistryLab.Desktop
 
         public void SetTitrationDisplay(TitrationSession session, double pH, bool refreshLabels = false)
         {
+            displayedDichromateTitration = false;
             var updateLabels = displayedTitrationSession != session || refreshLabels;
             displayedTitrationSession = session;
             displayedTitrationPH = pH;
@@ -814,6 +821,37 @@ namespace ChemistryLab.Desktop
                         + session.TrueAnalyteMolarity.ToString("0.000") + " M";
                 }
             }
+        }
+
+        public void SetDichromateDisplay(bool active, double readingMl, bool endpoint,
+            double resultNormality, double trueNormality, double errorPercent)
+        {
+            displayedDichromateTitration = active;
+            displayedDichromateReadingMl = readingMl;
+            displayedDichromateEndpoint = endpoint;
+            displayedDichromateResultNormality = resultNormality;
+            displayedDichromateTrueNormality = trueNormality;
+            displayedDichromateError = errorPercent;
+            if (burettePanel == null || titrationResultPanel == null) return;
+
+            burettePanel.SetActive(active);
+            titrationResultPanel.SetActive(active && endpoint);
+            if (active)
+            {
+                buretteText.text = LabLocalization.Text("DICHROMATE · ", "DICHROMATE · ")
+                    + readingMl.ToString("0.00") + " mL\n"
+                    + LabLocalization.Text("Indicator: ", "Indicator: ")
+                    + LabLocalization.Text(endpoint ? "blue-violet" : "pale green", endpoint ? "blue-violet" : "pale green");
+            }
+            if (endpoint)
+            {
+                titrationResultText.text = "Fe²+: " + resultNormality.ToString("0.000") + " N · "
+                    + (resultNormality * 55.85d).ToString("0.00") + " g/L · error "
+                    + errorPercent.ToString("0.0") + "%\nTrue: " + trueNormality.ToString("0.000") + " N";
+            }
+            SetButtonLabel("Touch Collect Button", active ? "C  CLEAR" : "C  COLLECT", active ? "C  CLEAR" : "C  COLLECT");
+            SetButtonLabel("Inspector Collect Button", active ? "CLEAR VESSEL" : "COLLECT", active ? "CLEAR VESSEL" : "COLLECT");
+            if (vesselAimed) UpdateSecondaryControls();
         }
 
         public void SetConductometricDisplay(ConductometricSession session, bool refreshGraph = false)
@@ -1557,7 +1595,10 @@ namespace ChemistryLab.Desktop
                     ? "LANGUAGE · ENGLISH"
                     : "LANGUAGE · ENGLISH";
             }
-            SetTitrationDisplay(displayedTitrationSession, displayedTitrationPH, true);
+            if (displayedDichromateTitration)
+                SetDichromateDisplay(true, displayedDichromateReadingMl, displayedDichromateEndpoint,
+                    displayedDichromateResultNormality, displayedDichromateTrueNormality, displayedDichromateError);
+            else SetTitrationDisplay(displayedTitrationSession, displayedTitrationPH, true);
         }
 
         public void SetAccessibilityState(bool reducedMotion)
@@ -2151,7 +2192,12 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
-            if (displayedConductometricSession != null)
+            if (displayedDichromateTitration)
+            {
+                hint.text = LabLocalization.Text("T: dispense dichromate · C: clear vessel · Shift+T: x5",
+                    "T: dispense dichromate · C: clear vessel · Shift+T: x5");
+            }
+            else if (displayedConductometricSession != null)
             {
                 hint.text = LabLocalization.Text("Enter: record · G: graph · T dispense · Shift+T: x5 · C: clear",
                     "Enter: record · G: graph · T dispense · Shift+T: x5 · C: clear");

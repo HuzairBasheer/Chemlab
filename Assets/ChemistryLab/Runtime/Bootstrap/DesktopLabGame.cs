@@ -59,6 +59,11 @@ namespace ChemistryLab.Desktop
         private ReactionOutcome currentOutcome;
         private TitrationSession titrationSession;
         private ConductometricSession conductometricSession;
+        private bool dichromateTitrationActive;
+        private double dichromateTrueNormality;
+        private double dichromateDispensedMl;
+        private double dichromateEquivalenceMl;
+        private double dichromateEndpointMl;
         private int nextConductometricAutoRecordMl = 1;
         private LabStation titrationStation;
         private GameObject titrationBurette;
@@ -707,7 +712,8 @@ namespace ChemistryLab.Desktop
                 }
                 candidate[candidate.Count - 1] = new VesselAddition(stagedChemical.Id, consumed);
             }
-            var endedTitration = titrationSession != null || conductometricSession != null;
+            var endedTitration = titrationSession != null || conductometricSession != null
+                || dichromateTitrationActive;
             ClearTitrationSession();
             additions.Add(candidate[candidate.Count - 1]);
             if (directLoad)
@@ -756,7 +762,8 @@ namespace ChemistryLab.Desktop
 
         public bool CanCollectProduct(LabStation station)
         {
-            if ((titrationSession != null || conductometricSession != null) && titrationStation == station)
+            if ((titrationSession != null || conductometricSession != null || dichromateTitrationActive)
+                && titrationStation == station)
             {
                 return false;
             }
@@ -791,7 +798,8 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
-            if ((titrationSession != null || conductometricSession != null) && titrationStation == station)
+            if ((titrationSession != null || conductometricSession != null || dichromateTitrationActive)
+                && titrationStation == station)
             {
                 ClearTitrationSession();
                 additions.Clear();
@@ -985,7 +993,8 @@ namespace ChemistryLab.Desktop
                 || string.Equals(guideId, "exp-03-conduct-weak", StringComparison.Ordinal);
             var weakAcid = string.Equals(guideId, "exp-03-conduct-weak", StringComparison.Ordinal);
             var batteryAcid = string.Equals(guideId, "exp-06-pb-acid", StringComparison.Ordinal);
-            var analyteId = batteryAcid ? "sulfuric-acid"
+            var dichrometry = string.Equals(guideId, "exp-12-dichrometry", StringComparison.Ordinal);
+            var analyteId = dichrometry ? "iron-sulfate" : batteryAcid ? "sulfuric-acid"
                 : weakAcid ? "acetic-acid" : "hydrochloric-acid";
             var analyte = RuntimeChemicalRegistry.GetChemical(analyteId);
             if (analyte == null || !vesselAdditions.TryGetValue(station, out additions)
@@ -994,14 +1003,16 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
-            var trueAnalyteMolarity = batteryAcid
+            var trueAnalyteMolarity = dichrometry
+                ? UnityEngine.Random.Range(50, 151) / 1000d
+                : batteryAcid
                 ? UnityEngine.Random.Range(4000, 5001) / 1000d
                 : UnityEngine.Random.Range(50, 151) / 1000d;
             var dilutionFactor = batteryAcid ? 50d : 1d;
             var analyteMolarity = trueAnalyteMolarity / dilutionFactor;
             additions.Clear();
             GetVesselLifecycle(station).Reset();
-            var analyteVolumeLitres = conductometric || batteryAcid ? .020d : .025d;
+            var analyteVolumeLitres = conductometric || batteryAcid || dichrometry ? .020d : .025d;
             environment.Reset(BaselineTemperatureC, conductometric ? .100d : analyteVolumeLitres);
             additions.Add(new VesselAddition(
                 analyteId,
@@ -1012,6 +1023,15 @@ namespace ChemistryLab.Desktop
                 conductometricSession = new ConductometricSession(new ConductometricModel(
                     weakAcid, analyteMolarity, 20d, 80d, .100d, 1d));
             }
+            else if (dichrometry)
+            {
+                dichromateTitrationActive = true;
+                dichromateTrueNormality = trueAnalyteMolarity;
+                dichromateDispensedMl = 0d;
+                dichromateEndpointMl = 0d;
+                dichromateEquivalenceMl = DichromateTitrationModel.EquivalenceMl(trueAnalyteMolarity, 20d);
+                titrationSession = null;
+            }
             else
             {
                 titrationSession = batteryAcid
@@ -1019,24 +1039,42 @@ namespace ChemistryLab.Desktop
                     : new TitrationSession(analyteMolarity);
             }
             titrationStation = currentVesselStation = station;
+            if (dichrometry) currentOutcome = null;
             CreateTitrationBurette(station);
-            RefreshVesselVisual(station);
-            RefreshOutcome(station, conductometric);
-            if (conductometric) hud.SetConductometricDisplay(conductometricSession);
+            if (dichrometry)
+            {
+                UpdateDichromateVesselVisual(station);
+                hud.SetTitrationDisplay(null, 7d);
+                hud.SetDichromateDisplay(true, 0d, false, 0d, dichromateTrueNormality, 0d);
+            }
+            else
+            {
+                RefreshVesselVisual(station);
+                RefreshOutcome(station, conductometric);
+                if (conductometric) hud.SetConductometricDisplay(conductometricSession);
+            }
             RefreshGuidance();
             hud.ShowVesselSection();
             hud.ShowTransient(LabLocalization.Text(
-                conductometric ? "Conductometric titration started · T dispenses NaOH."
+                dichrometry ? "Dichrometry started · T dispenses K₂Cr₂O₇."
+                    : conductometric ? "Conductometric titration started · T dispenses NaOH."
                     : batteryAcid ? "Battery acid titration started · T dispenses NaOH."
                     : "HCl titration started · tap/hold T to dispense NaOH.",
-                conductometric ? "Conductometric titration started · T dispenses NaOH."
+                dichrometry ? "Dichrometry started · T dispenses K₂Cr₂O₇."
+                    : conductometric ? "Conductometric titration started · T dispenses NaOH."
                     : batteryAcid ? "Battery acid titration started · T dispenses NaOH."
                     : "HCl titration started · tap/hold T to dispense NaOH."));
         }
 
         public bool IsTitrationActive(LabStation station)
         {
-            return (titrationSession != null || conductometricSession != null) && titrationStation == station;
+            return (titrationSession != null || conductometricSession != null || dichromateTitrationActive)
+                && titrationStation == station;
+        }
+
+        public bool IsDichromateTitrationActive(LabStation station)
+        {
+            return dichromateTitrationActive && titrationStation == station;
         }
 
         public bool IsConductometricActive(LabStation station)
@@ -1055,6 +1093,11 @@ namespace ChemistryLab.Desktop
             if (conductometricSession != null)
             {
                 DispenseConductometricTitrant(ml);
+                return;
+            }
+            if (dichromateTitrationActive)
+            {
+                DispenseDichromateTitrant(ml);
                 return;
             }
 
@@ -1155,6 +1198,38 @@ namespace ChemistryLab.Desktop
                 recorded = true;
             }
             hud.SetConductometricDisplay(conductometricSession, recorded);
+        }
+
+        private void DispenseDichromateTitrant(double ml)
+        {
+            ReactionEnvironment environment;
+            if (!vesselEnvironments.TryGetValue(titrationStation, out environment)) return;
+            var dispensedMl = Math.Min(Math.Max(0d, ml), 50d - dichromateDispensedMl);
+            if (dispensedMl <= 0d) return;
+            dichromateDispensedMl += dispensedMl;
+            environment.Dilute(dispensedMl / 1000d);
+            if (dichromateEndpointMl <= 0d
+                && DichromateTitrationModel.IsPastEndpoint(dichromateDispensedMl, dichromateEquivalenceMl))
+                dichromateEndpointMl = dichromateDispensedMl;
+
+            UpdateTitrationBuretteLevel();
+            if (!LabAccessibility.ReducedMotion)
+            {
+                titrationDispenseUntil = Time.time + .12f;
+                if (titrationDrop != null && !titrationDrop.gameObject.activeSelf)
+                {
+                    titrationDropCycleStarted = Time.time;
+                    titrationDrop.gameObject.SetActive(true);
+                }
+            }
+            UpdateDichromateVesselVisual(titrationStation);
+            var endpoint = dichromateEndpointMl > 0d;
+            var resultNormality = endpoint
+                ? DichromateTitrationModel.NormalityFromEndpoint(dichromateEndpointMl, 20d) : 0d;
+            var error = endpoint
+                ? Math.Abs(resultNormality - dichromateTrueNormality) / dichromateTrueNormality * 100d : 0d;
+            hud.SetDichromateDisplay(true, dichromateDispensedMl, endpoint,
+                resultNormality, dichromateTrueNormality, error);
         }
 
         public void RecordConductometricReading()
@@ -1283,14 +1358,20 @@ namespace ChemistryLab.Desktop
 
         private void ClearTitrationSession()
         {
-            if (titrationSession == null && conductometricSession == null)
+            if (titrationSession == null && conductometricSession == null && !dichromateTitrationActive)
             {
                 return;
             }
 
             var previousStation = titrationStation;
+            var wasDichromate = dichromateTitrationActive;
             titrationSession = null;
             conductometricSession = null;
+            dichromateTitrationActive = false;
+            dichromateTrueNormality = 0d;
+            dichromateDispensedMl = 0d;
+            dichromateEquivalenceMl = 0d;
+            dichromateEndpointMl = 0d;
             nextConductometricAutoRecordMl = 1;
             if (titrationBurette != null)
             {
@@ -1302,10 +1383,11 @@ namespace ChemistryLab.Desktop
             }
             if (hud != null)
             {
+                hud.SetDichromateDisplay(false, 0d, false, 0d, 0d, 0d);
                 hud.SetTitrationDisplay(null, 7d);
                 hud.SetConductometricDisplay(null);
             }
-            RefreshVesselVisual(previousStation);
+            if (!wasDichromate) RefreshVesselVisual(previousStation);
         }
 
         private void CreateTitrationBurette(LabStation station)
@@ -1339,13 +1421,14 @@ namespace ChemistryLab.Desktop
 
         private void UpdateTitrationBuretteLevel()
         {
-            if (titrationBuretteLiquid == null || (titrationSession == null && conductometricSession == null))
+            if (titrationBuretteLiquid == null
+                || (titrationSession == null && conductometricSession == null && !dichromateTitrationActive))
             {
                 return;
             }
 
-            var dispensed = conductometricSession != null
-                ? conductometricSession.DispensedMl : titrationSession.DispensedMl;
+            var dispensed = conductometricSession != null ? conductometricSession.DispensedMl
+                : dichromateTitrationActive ? dichromateDispensedMl : titrationSession.DispensedMl;
             var remaining = Mathf.Clamp01((50f - (float)dispensed) / 50f);
             var height = .55f * remaining;
             titrationBuretteLiquid.localScale = new Vector3(.016f, height * .5f, .016f);
@@ -1760,6 +1843,7 @@ namespace ChemistryLab.Desktop
             BuildChemicalStorage(-1);
             BuildChemicalStorage(1);
             BuildDaniellCellStation();
+            BuildConductivityCellStation();
             BuildPeriodicTableWall();
             BuildSink();
             BuildSafetyEquipment();
@@ -2495,6 +2579,84 @@ namespace ChemistryLab.Desktop
                 copperElectrode.GetComponent<Renderer>(), zincLabel, copperLabel,
                 new[] { lowQuotientTick, zeroQuotientTick, highQuotientTick },
                 new[] { highEmfTick, midEmfTick, lowEmfTick });
+        }
+
+        private void BuildConductivityCellStation()
+        {
+            var station = new GameObject("Conductivity Cell Calibration Station").transform;
+            station.SetParent(worldRoot, false);
+            const float stationX = 3.95f;
+            var labelRotation = Quaternion.Euler(0f, 180f, 0f);
+            var top = GetMaterial("ConductivityBenchTop", LabTheme.BenchTop, .04f, .5f);
+            var frame = GetMaterial("ConductivityBenchFrame", LabTheme.GraphiteRaised, .38f, .46f);
+            var glass = GetMaterial("ConductivityCellGlass", LabTheme.WithAlpha(LabTheme.Glass, .30f), 0f, .82f, true);
+            var solution = GetMaterial("ConductivityStandardSolution", new Color(.76f, .89f, .91f, .72f), 0f, .72f, true);
+            var electrode = GetMaterial("ConductivityElectrodes", new Color(.72f, .77f, .78f), .68f, .58f);
+            var screen = GetMaterial("ConductivityMeterPanel", LabTheme.GraphiteRaised, .25f, .42f);
+
+            CreatePrimitive(PrimitiveType.Cube, "Conductivity Calibration Worktable", station,
+                new Vector3(stationX, .92f, -4.45f), new Vector3(2.8f, .16f, 1.5f), top, true);
+            foreach (var x in new[] { 2.70f, 5.20f })
+            foreach (var z in new[] { -5.06f, -3.84f })
+                CreatePrimitive(PrimitiveType.Cube, "Conductivity Table Leg", station,
+                    new Vector3(x, .43f, z), new Vector3(.10f, .86f, .10f), frame, true);
+
+            CreatePrimitive(PrimitiveType.Cylinder, "Conductivity Calibration Beaker", station,
+                new Vector3(stationX, 1.20f, -4.55f), new Vector3(.22f, .24f, .22f), glass, false);
+            CreatePrimitive(PrimitiveType.Cylinder, "Conductivity Standard", station,
+                new Vector3(stationX, 1.08f, -4.55f), new Vector3(.18f, .11f, .18f), solution, false);
+            foreach (var x in new[] { 3.82f, 4.08f })
+                CreatePrimitive(PrimitiveType.Cylinder, "Conductivity Probe Plate", station,
+                    new Vector3(x, 1.30f, -4.55f), new Vector3(.025f, .19f, .025f), electrode, false);
+            CreatePotentiometryLink(station, "Conductivity Probe Lead A",
+                new Vector3(3.82f, 1.42f, -4.55f), new Vector3(3.65f, 1.62f, -4.90f), .012f, electrode);
+            CreatePotentiometryLink(station, "Conductivity Probe Lead B",
+                new Vector3(4.08f, 1.42f, -4.55f), new Vector3(4.25f, 1.62f, -4.90f), .012f, electrode);
+
+            CreatePrimitive(PrimitiveType.Cube, "Conductivity Meter Display", station,
+                new Vector3(stationX, 2.03f, -5.08f), new Vector3(2.8f, 1.9f, .08f), screen, false);
+            foreach (var x in new[] { 2.68f, 5.22f })
+                CreatePrimitive(PrimitiveType.Cube, "Conductivity Display Support", station,
+                    new Vector3(x, 1.12f, -5.08f), new Vector3(.055f, .40f, .10f), frame, false);
+            var display = CreateWorldLabel("CONDUCTIVITY CELL · EXP 4", station,
+                new Vector3(stationX, 2.34f, -5.025f), labelRotation, new Color(.62f, 1f, .88f), .021f);
+            display.fontSize = 32;
+            var chart = new GameObject("Conductivity Calibration Graphs").transform;
+            chart.SetParent(station, false);
+            chart.localPosition = new Vector3(stationX, 1.72f, -5.015f);
+            var chartAxes = GetMaterial("ConductivityGraphAxes", new Color(.32f, .46f, .48f), .15f, .3f);
+            var chartSeries = new[]
+            {
+                GetMaterial("ConductivityGraphKCl", new Color(1f, .67f, .25f), .05f, .42f),
+                GetMaterial("ConductivityGraphNaCl", new Color(.30f, .87f, .83f), .05f, .42f),
+                GetMaterial("ConductivityGraphHCl", new Color(.91f, .48f, .73f), .05f, .42f)
+            };
+            CreateWorldLabel("G", station, new Vector3(5.16f, 1.825f, -5.005f),
+                labelRotation, new Color(.86f, .91f, .92f), .014f);
+            CreateWorldLabel("Λ", station, new Vector3(5.16f, 1.575f, -5.005f),
+                labelRotation, new Color(.86f, .91f, .92f), .014f);
+            CreateWorldLabel("KCl*", station, new Vector3(3.34f, 2.06f, -5.005f),
+                labelRotation, new Color(1f, .67f, .25f), .012f);
+            CreateWorldLabel("NaCl", station, new Vector3(3.95f, 2.06f, -5.005f),
+                labelRotation, new Color(.30f, .87f, .83f), .012f);
+            CreateWorldLabel("HCl", station, new Vector3(4.56f, 2.06f, -5.005f),
+                labelRotation, new Color(.91f, .48f, .73f), .012f);
+            CreateWorldLabel("c (M): 0.00              0.05              0.10", station,
+                new Vector3(stationX, 1.36f, -5.005f), labelRotation, new Color(.86f, .91f, .92f), .014f);
+            proceduralReferencePropCount++;
+
+            var interaction = new GameObject("Conductivity Meter Interaction");
+            interaction.transform.SetParent(station, false);
+            interaction.transform.position = new Vector3(stationX, 2.03f, -4.82f);
+            var collider = interaction.AddComponent<BoxCollider>();
+            collider.size = new Vector3(2.86f, 1.94f, .50f);
+            var highlight = CreatePrimitive(PrimitiveType.Cube, "Conductivity Meter Focus", interaction.transform,
+                new Vector3(0f, -.98f, 0f), new Vector3(2.70f, .025f, .06f),
+                GetMaterial("Focus", LabTheme.Focus, 0f, .66f), false);
+            var interactable = interaction.AddComponent<AnalysisInteractable>();
+            interactable.Initialise(this, highlight);
+            interactable.conductivityCell = interaction.AddComponent<VirtualConductivityCell>();
+            interactable.conductivityCell.Initialise(display, chart, chartAxes, chartSeries);
         }
 
         private GameObject CreatePotentiometryLink(Transform parent, string label, Vector3 start, Vector3 end,
@@ -3347,6 +3509,13 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
+            if (dichromateTitrationActive && titrationStation == currentVesselStation)
+            {
+                hud.SetMission(LabLocalization.Text("Dichrometry · continue dispensing K₂Cr₂O₇ with T; C clears the vessel.",
+                    "Dichrometry · continue dispensing K₂Cr₂O₇ with T; C clears the vessel."), false);
+                return;
+            }
+
             var lifecycle = GetVesselLifecycle(currentVesselStation);
             if (lifecycle.RequiresCleanup)
             {
@@ -3369,6 +3538,12 @@ namespace ChemistryLab.Desktop
             if (!vesselAdditions.TryGetValue(station, out additions)
                 || !vesselEnvironments.TryGetValue(station, out environment))
             {
+                return false;
+            }
+
+            if (dichromateTitrationActive && titrationStation == station)
+            {
+                UpdateDichromateVesselVisual(station);
                 return false;
             }
 
@@ -3404,10 +3579,40 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
+            if (dichromateTitrationActive && titrationStation == station)
+            {
+                UpdateDichromateVesselVisual(station);
+                return;
+            }
+
             var outcome = titrationSession != null && titrationStation == station
                 ? ReactionSimulator.Evaluate(additions, station, environment)
                 : GetVesselLifecycle(station).Preview(additions, station, environment);
             UpdateVesselVisual(station, additions, outcome);
+        }
+
+        private void UpdateDichromateVesselVisual(LabStation station)
+        {
+            VesselVisual visual;
+            ReactionEnvironment environment;
+            List<VesselAddition> additions;
+            if (!vesselVisuals.TryGetValue(station, out visual) || visual.LiquidRenderer == null
+                || !vesselEnvironments.TryGetValue(station, out environment)
+                || !vesselAdditions.TryGetValue(station, out additions)) return;
+
+            visual.LiquidRenderer.gameObject.SetActive(additions.Count > 0);
+            var colour = DichromateTitrationModel.IsPastEndpoint(dichromateDispensedMl, dichromateEquivalenceMl)
+                ? new Color(.40f, .20f, .72f, .78f)
+                : new Color(.58f, .78f, .48f, .72f);
+            visual.TargetColour = colour;
+            visual.LiquidMaterial.color = colour;
+            visual.LiquidMaterial.SetFloat("_Glossiness", .76f);
+            visual.Geometry.SetVolume((float)environment.VolumeLitres);
+            visual.Sediment.SetActive(false);
+            visual.TargetSedimentHeight = 0f;
+            visual.EffectUntil = 0f;
+            visual.BubbleRate = visual.PrecipitateRate = visual.FumeRate = 0f;
+            StopVesselParticles(visual);
         }
 
         private void UpdateVesselVisual(
