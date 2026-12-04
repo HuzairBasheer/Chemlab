@@ -490,8 +490,8 @@ namespace ChemistryLab.Desktop
                 if (guide != null && guide.id == "exp-08-beer-lambert")
                 {
                     return LabLocalization.Text(
-                        "J/L scan wavelength · Shift = 25 nm\nAim at Std 1–5 · E measures calibration point",
-                        "J/L scan wavelength · Shift = 25 nm\nAim at Std 1–5 · E measures calibration point");
+                        "Wavelength fixed at 525 nm\nAim at Std 1–5 · E records each point",
+                        "Wavelength fixed at 525 nm\nAim at Std 1–5 · E records each point");
                 }
                 if (guide != null && guide.id == "exp-10-ir")
                 {
@@ -1086,12 +1086,14 @@ namespace ChemistryLab.Desktop
                 ? infraredMode ? 100f : 25f
                 : infraredMode ? 25f : 5f;
             var changed = false;
-            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.J))
+            if (activeExperimentId != "exp-08-beer-lambert"
+                && (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.J)))
             {
                 wavelengthNm = Mathf.Max(infraredMode || tenDqMode ? 400f : 350f, wavelengthNm - wavelengthStep);
                 changed = true;
             }
-            else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.L))
+            else if (activeExperimentId != "exp-08-beer-lambert"
+                && (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.L)))
             {
                 wavelengthNm = Mathf.Min(infraredMode ? 4000f : tenDqMode ? 800f : 900f, wavelengthNm + wavelengthStep);
                 changed = true;
@@ -2577,6 +2579,7 @@ namespace ChemistryLab.Desktop
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
                 game.RecordConductometricReading();
             if (Input.GetKeyDown(KeyCode.G)) game.ToggleConductometricGraph();
+            if (graphFocused && Input.GetKeyDown(KeyCode.A)) game.AnalyseConductometricTitration();
             if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Q))
                 game.Hud.ToggleMissionBoard();
             if (Input.GetKeyDown(KeyCode.Backspace)) DispatchPutAway();

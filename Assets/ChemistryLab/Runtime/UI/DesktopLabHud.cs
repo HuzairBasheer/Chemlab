@@ -886,7 +886,7 @@ namespace ChemistryLab.Desktop
                 + LabLocalization.Text("pH (model) · ", "pH (model) · ")
                 + session.DisplayedPh.ToString("0.00") + "\n"
                 + LabLocalization.Text("RECORDED POINTS · ", "RECORDED POINTS · ")
-                + session.RecordedCount + "\nEnter: record · G: graph · C: clear";
+                + session.RecordedCount + "\nEnter: record · G: graph · A: analyse · C: clear";
             if (refreshGraph) conductometricAnalysisVisible = false;
             if (conductometricGraphVisible && (sessionChanged || refreshGraph))
             {
@@ -997,8 +997,9 @@ namespace ChemistryLab.Desktop
 
         private static float RoundGraphMaximum(float minimum)
         {
-            var magnitude = Mathf.Pow(10f, Mathf.Floor(Mathf.Log10(minimum)));
-            var scaled = minimum / magnitude;
+            var tickMinimum = Mathf.Max(.0001f, minimum / 4f);
+            var magnitude = Mathf.Pow(10f, Mathf.Floor(Mathf.Log10(tickMinimum)));
+            var scaled = tickMinimum / magnitude;
             var step = scaled <= 1f ? 1f : scaled <= 2f ? 2f : scaled <= 5f ? 5f : 10f;
             return step * magnitude * 4f;
         }
@@ -2209,8 +2210,8 @@ namespace ChemistryLab.Desktop
             }
             else if (displayedConductometricSession != null)
             {
-                hint.text = LabLocalization.Text("Enter: record · G: graph · T dispense · Shift+T: x5 · C: clear",
-                    "Enter: record · G: graph · T dispense · Shift+T: x5 · C: clear");
+                hint.text = LabLocalization.Text("Enter: record · G: graph · A: analyse · T dispense · Shift+T: x5 · C: clear",
+                    "Enter: record · G: graph · A: analyse · T dispense · Shift+T: x5 · C: clear");
             }
             else if (vesselAimed && displayedTitrationSession != null)
             {

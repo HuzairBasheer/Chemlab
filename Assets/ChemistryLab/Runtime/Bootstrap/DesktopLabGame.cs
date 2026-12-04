@@ -2241,12 +2241,12 @@ namespace ChemistryLab.Desktop
                 new Vector3(0f, 2.43f, -5.65f), new Vector3(4.18f, 1.66f, .20f), frame, false);
             CreatePrimitive(PrimitiveType.Cube, "Front-Facing Graph Screen", bay,
                 new Vector3(0f, 2.43f, -5.538f), new Vector3(4.04f, 1.53f, .018f), screen, false);
-            var instrumentFont = Font.CreateDynamicFontFromOSFont("Arial", 44);
+            var instrumentFont = Font.CreateDynamicFontFromOSFont("Arial", 32);
             var instrumentLabelRotation = Quaternion.Euler(0f, 180f, 0f);
             var display = CreateWorldLabel("SPECTROMETER · SELECT SAMPLE · PRESS E", bay,
                 new Vector3(0f, 2.94f, -5.52f), instrumentLabelRotation, new Color(.72f, .96f, .93f), .032f);
             display.font = instrumentFont;
-            display.fontSize = 34;
+            display.fontSize = 24;
             display.GetComponent<MeshRenderer>().sharedMaterial = instrumentFont.material;
             CreateWorldLabel("SPECTROSCOPY · LIVE SPECTRUM", bay,
                 new Vector3(0f, 3.12f, -5.50f), instrumentLabelRotation, LabTheme.GraphiteInk, .021f);
@@ -2257,12 +2257,12 @@ namespace ChemistryLab.Desktop
             var yAxisLabel = CreateWorldLabel("A", bay,
                 new Vector3(-1.48f, 2.37f, -5.51f), instrumentLabelRotation, Color.white, .032f);
             yAxisLabel.font = instrumentFont;
-            yAxisLabel.fontSize = 34;
+            yAxisLabel.fontSize = 24;
             yAxisLabel.GetComponent<MeshRenderer>().sharedMaterial = instrumentFont.material;
             var xAxisLabel = CreateWorldLabel("c (M)", bay,
                 new Vector3(0f, 1.75f, -5.51f), instrumentLabelRotation, Color.white, .032f);
             xAxisLabel.font = instrumentFont;
-            xAxisLabel.fontSize = 34;
+            xAxisLabel.fontSize = 24;
             xAxisLabel.GetComponent<MeshRenderer>().sharedMaterial = instrumentFont.material;
             var xMinLabel = CreateWorldLabel("0", bay,
                 new Vector3(-1.25f, 1.83f, -5.51f), instrumentLabelRotation, Color.white, .026f);
@@ -2273,7 +2273,7 @@ namespace ChemistryLab.Desktop
             foreach (var axisValue in new[] { xMinLabel, xMaxLabel, yMaxLabel })
             {
                 axisValue.font = instrumentFont;
-                axisValue.fontSize = 30;
+                axisValue.fontSize = 20;
                 axisValue.GetComponent<MeshRenderer>().sharedMaterial = instrumentFont.material;
             }
 

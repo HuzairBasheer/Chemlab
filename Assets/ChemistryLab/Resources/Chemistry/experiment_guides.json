@@ -81,7 +81,7 @@
         "NaOH"
       ],
       "procedure": [
-        "IN THE SIMULATOR: select this experiment (Tab), aim at the vessel and press N. Tap T to add NaOH (hold T for a steady flow); a reading is recorded every 1 mL, or press Enter to record one yourself. After at least 8 points press G to open the graph and click Analyse.",
+        "IN THE SIMULATOR: select this experiment (Tab), aim at the vessel and press N. Tap T to add NaOH (hold T for a steady flow); a reading is recorded every 1 mL, or press Enter to record one yourself. After at least 8 points press G to open the graph, then press A or click Analyse.",
         "Pipette a fixed volume of HCl into a beaker and dilute with distilled water so the electrodes are covered.",
         "Fill the burette with standard NaOH.",
         "Record the initial conductance.",
@@ -115,7 +115,7 @@
         "NaOH"
       ],
       "procedure": [
-        "IN THE SIMULATOR: select this experiment (Tab), aim at the vessel and press N. Tap T to add NaOH (hold T for a steady flow); a reading is recorded every 1 mL, or press Enter to record one yourself. After at least 8 points press G to open the graph and click Analyse.",
+        "IN THE SIMULATOR: select this experiment (Tab), aim at the vessel and press N. Tap T to add NaOH (hold T for a steady flow); a reading is recorded every 1 mL, or press Enter to record one yourself. After at least 8 points press G to open the graph, then press A or click Analyse.",
         "Pipette a fixed volume of acetic acid into a beaker and dilute with distilled water to cover the electrodes.",
         "Fill the burette with standard NaOH.",
         "Record the initial conductance.",
@@ -369,11 +369,10 @@
         "NaOH"
       ],
       "procedure": [
-        "Stir 50 mL of 0.1 M zinc sulfate solution.",
-        "Add NaOH dropwise until the pH is about 10 to 12. A white precipitate forms.",
-        "Stir for 1 to 2 hours, then separate the precipitate by centrifugation or filtration.",
-        "Wash several times with water and then ethanol.",
-        "Dry at about 80 C, then heat at 400 to 500 C for 2 hours to obtain ZnO."
+        "IN THE SIMULATOR: select this experiment, aim at the reaction vessel and press N. This initializes a 50 mL working volume.",
+        "The shelf bottles contain solids. Set about 0.81 g ZnSO4 and 0.40 g NaOH with the mass controls, then load each with F; the precipitate forms when both are present.",
+        "Heat the precipitate to 180 °C to model conversion of Zn(OH)2 to ZnO, then press C to collect it.",
+        "F8 adds water volume to the vessel; it does not prepare a separate stock solution. The reaction uses the loaded masses and current vessel volume."
       ],
       "observation": "A white gelatinous precipitate forms and becomes a fine white powder after heating.",
       "calculation": "Scherrer equation: D = 0.9 x lambda / (beta x cos theta), where beta is the peak width (radians) and lambda = 0.15406 nm for Cu K-alpha radiation."
