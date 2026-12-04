@@ -228,7 +228,7 @@
       "id": "exp-07-bakelite",
       "number": 7,
       "title": "Preparation of Bakelite",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Prepare Bakelite, a thermosetting phenol-formaldehyde resin, by condensation polymerisation.",
       "theory": "Phenol reacts with formaldehyde at the ortho and para positions to form hydroxymethyl phenols, which condense to give a cross-linked network joined by CH2 bridges, with water as a by-product.",
       "apparatus": [
@@ -240,7 +240,7 @@
       "chemicals": [
         "Phenol",
         "Formaldehyde solution (formalin, 37 to 40%)",
-        "Concentrated HCl or NaOH as catalyst",
+        "HCl catalyst",
         "Distilled water"
       ],
       "stock": [
@@ -250,8 +250,8 @@
       ],
       "procedure": [
         "Take about 5 mL of phenol and 8 to 10 mL of formalin in a beaker.",
-        "Add a few drops of the catalyst and stir.",
-        "Warm gently on a water bath while stirring.",
+        "Add a small measured amount of HCl catalyst with the mass controls and stir.",
+        "Use the reaction-bench heat control to warm the mixture to 80 °C while stirring.",
         "A viscous mass forms and then hardens into a solid resin.",
         "Cool, wash with water, filter and dry the resin."
       ],
@@ -322,7 +322,7 @@
       "id": "exp-10-ir",
       "number": 10,
       "title": "Identification of Simple Organic Compounds by IR",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Identify functional groups in a compound from its infrared spectrum.",
       "theory": "Bonds absorb IR radiation at characteristic wavenumbers. The region above 1500 cm-1 shows functional groups, and the fingerprint region below 1500 cm-1 is unique to each compound.",
       "apparatus": [
@@ -349,7 +349,7 @@
       "id": "exp-11-nano",
       "number": 11,
       "title": "Preparation of Nanomaterials by Precipitation Method",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Prepare ZnO nanoparticles by precipitating zinc hydroxide and converting it to the oxide by heating.",
       "theory": "Zn2+ + 2OH- gives Zn(OH)2 (precipitate). On heating, Zn(OH)2 gives ZnO + H2O. Fast nucleation under stirring gives particles of nanometre size. The crystallite size can be estimated from XRD with the Scherrer equation.",
       "apparatus": [
@@ -360,16 +360,16 @@
         "Muffle furnace"
       ],
       "chemicals": [
-        "Zinc acetate or zinc nitrate (0.1 M)",
+        "Zinc sulfate (0.1 M)",
         "NaOH solution (0.2 M)",
         "Distilled water and ethanol"
       ],
       "stock": [
-        "Zn(CH3COO)2",
+        "ZnSO4",
         "NaOH"
       ],
       "procedure": [
-        "Stir 50 mL of 0.1 M zinc salt solution.",
+        "Stir 50 mL of 0.1 M zinc sulfate solution.",
         "Add NaOH dropwise until the pH is about 10 to 12. A white precipitate forms.",
         "Stir for 1 to 2 hours, then separate the precipitate by centrifugation or filtration.",
         "Wash several times with water and then ethanol.",
@@ -382,7 +382,7 @@
       "id": "exp-12-dichrometry",
       "number": 12,
       "title": "Estimation of Ferrous Iron by Dichrometry",
-      "mode": "guided",
+      "mode": "simulated",
       "aim": "Estimate the amount of Fe2+ in a sample by titrating it with standard potassium dichromate.",
       "theory": "Cr2O7(2-) + 6Fe2+ + 14H+ gives 2Cr3+ + 6Fe3+ + 7H2O. Phosphoric acid is added to remove the yellow colour of Fe3+ and lower the electrode potential, so the indicator change is sharp.",
       "apparatus": [

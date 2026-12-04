@@ -141,6 +141,7 @@ namespace ChemistryLab.Desktop.Editor
             HighSchoolPeriodicTable.ValidateOrThrow();
             CompoundGenerationMatrix.ValidateOrThrow();
             DynamicReactionEngine.ValidateOrThrow();
+            BenchExperimentModels.SelfCheck();
             AirborneHazardCatalog.ValidateOrThrow();
             ReactionConditionEngine.ValidateOrThrow();
             RedoxReactionEngine.ValidateOrThrow();
@@ -257,7 +258,7 @@ namespace ChemistryLab.Desktop.Editor
                         "Reaction references missing chemistry data: " + reaction.Id);
                 }
 
-                var additions = new[]
+                var additions = new System.Collections.Generic.List<VesselAddition>
                 {
                     new VesselAddition(
                         reaction.ReactantA,
@@ -266,12 +267,26 @@ namespace ChemistryLab.Desktop.Editor
                         reaction.ReactantB,
                         chemicalB.MolarMass * reaction.CoefficientB * 0.01d)
                 };
+                if (reaction.Id == "bakelite-condensation")
+                {
+                    additions.Add(new VesselAddition("hydrochloric-acid", 0.01d));
+                }
                 var station = reaction.RequiresFumeHood ? LabStation.FumeHood : LabStation.Workbench;
-                var forward = ReactionSimulator.Evaluate(additions, station, 24f);
+                var validationTemperature = reaction.Id == "bakelite-condensation" ? 80f : 24f;
+                var forward = ReactionSimulator.Evaluate(additions, station, validationTemperature);
+                var reverseAdditions = new System.Collections.Generic.List<VesselAddition>
+                {
+                    additions[1],
+                    additions[0]
+                };
+                for (var index = 2; index < additions.Count; index++)
+                {
+                    reverseAdditions.Add(additions[index]);
+                }
                 var reverse = ReactionSimulator.Evaluate(
-                    new[] { additions[1], additions[0] },
+                    reverseAdditions,
                     station,
-                    24f);
+                    validationTemperature);
                 ValidateReactionOutcome(reaction, forward, "forward");
                 ValidateReactionOutcome(reaction, reverse, "reverse");
                 effects.Add(reaction.Effect);

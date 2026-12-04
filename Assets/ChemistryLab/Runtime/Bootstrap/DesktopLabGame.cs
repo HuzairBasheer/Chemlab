@@ -60,6 +60,8 @@ namespace ChemistryLab.Desktop
         private TitrationSession titrationSession;
         private ConductometricSession conductometricSession;
         private bool dichromateTitrationActive;
+        private string activeBenchExperimentId;
+        private LabStation activeBenchStation;
         private double dichromateTrueNormality;
         private double dichromateDispensedMl;
         private double dichromateEquivalenceMl;
@@ -396,7 +398,7 @@ namespace ChemistryLab.Desktop
             hud.ShowChemicalSection();
             ToggleInspector(true);
             var hazard = ChemicalHazardClassifier.Classify(next);
-            if (hazard.Severity >= HazardSeverity.Dangerous)
+            if (hazard.Severity >= HazardSeverity.Dangerous && !StudentMode)
             {
                 hud.SetSafety(false, hazard.Message);
                 hud.ShowTransient(
@@ -589,7 +591,8 @@ namespace ChemistryLab.Desktop
 
         public void AdjustSelectedAmount(float deltaGrams)
         {
-            selectedAmountGrams = Mathf.Clamp(selectedAmountGrams + deltaGrams, 1f, 25f);
+            var shiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            selectedAmountGrams = Mathf.Clamp(selectedAmountGrams + deltaGrams * (shiftHeld ? .1f : 1f), .1f, 25f);
             hud.SetSelectedChemical(
                 selectedChemical,
                 selectedAmountGrams,
@@ -758,6 +761,10 @@ namespace ChemistryLab.Desktop
             {
                 RefreshGuidance();
             }
+            if (!string.IsNullOrEmpty(activeBenchExperimentId) && activeBenchStation == station)
+            {
+                RefreshGuidance();
+            }
         }
 
         public bool CanCollectProduct(LabStation station)
@@ -813,6 +820,23 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
+            if (activeBenchStation == station && !string.IsNullOrEmpty(activeBenchExperimentId)
+                && !GetVesselLifecycle(station).CanCollect)
+            {
+                additions.Clear();
+                GetVesselLifecycle(station).Reset();
+                environment.Reset(BaselineTemperatureC, .100d);
+                activeBenchExperimentId = null;
+                RefreshVesselVisual(station);
+                RefreshOutcome(station);
+                hud.ShowVesselSection();
+                RefreshGuidance();
+                hud.ShowTransient(LabLocalization.Text(
+                    "Bench experiment cleared · vessel reset.",
+                    "Bench experiment cleared · vessel reset."));
+                return;
+            }
+
             ClearTitrationSession();
 
             var lifecycle = GetVesselLifecycle(station);
@@ -844,6 +868,7 @@ namespace ChemistryLab.Desktop
             if (StudentMode)
             {
                 lifecycle.MarkCollected();
+                if (activeBenchStation == station) activeBenchExperimentId = null;
                 additions.Clear();
                 lifecycle.Reset();
                 environment.Reset(BaselineTemperatureC, .100d);
@@ -873,6 +898,7 @@ namespace ChemistryLab.Desktop
             }
 
             lifecycle.MarkCollected();
+            if (activeBenchStation == station) activeBenchExperimentId = null;
             if (StudentMode)
             {
                 additions.Clear();
@@ -910,7 +936,8 @@ namespace ChemistryLab.Desktop
 
         public void AdjustVesselTemperature(float deltaC)
         {
-            if (!EnsureVesselAcceptsChanges(currentVesselStation))
+            var zincCalcinationPending = IsZincCalcinationPending(currentVesselStation);
+            if (!EnsureVesselAcceptsChanges(currentVesselStation) && !zincCalcinationPending)
             {
                 return;
             }
@@ -928,6 +955,24 @@ namespace ChemistryLab.Desktop
             environment.ChangeTemperature(deltaC);
             RefreshVesselVisual(currentVesselStation);
             var committedNow = RefreshOutcome(currentVesselStation);
+            if (zincCalcinationPending && currentOutcome != null)
+            {
+                currentOutcome.TemperatureC = environment.TemperatureC;
+                currentOutcome.ConditionSummary = environment.TemperatureC.ToString("0")
+                    + " °C · " + (environment.VolumeLitres * 1000d).ToString("0")
+                    + " mL · calcination";
+                hud.SetVessel(vesselAdditions[currentVesselStation], currentOutcome, currentVesselStation);
+                hud.SetTemperature(environment.TemperatureC);
+            }
+            if (TryCompleteZincCalcination(currentVesselStation, environment))
+            {
+                RefreshVesselVisual(currentVesselStation);
+                RefreshOutcome(currentVesselStation);
+                hud.ShowTransient(LabLocalization.Text(
+                    "Calcination complete · zinc oxide powder formed.",
+                    "Calcination complete · zinc oxide powder formed."));
+                RefreshGuidance();
+            }
             hud.ShowVesselSection();
             if (!committedNow)
             {
@@ -937,6 +982,7 @@ namespace ChemistryLab.Desktop
                         : LabLocalization.Text("Cooled · ", "Cooled · "))
                     + environment.TemperatureC.ToString("0.#") + " °C.");
             }
+            if (!string.IsNullOrEmpty(activeBenchExperimentId)) RefreshGuidance();
             audioSystem.PlayUiClick();
         }
 
@@ -984,11 +1030,19 @@ namespace ChemistryLab.Desktop
                 return;
             }
 
+            var guideId = ExperimentGuides.Selected == null ? string.Empty : ExperimentGuides.Selected.id;
+            if (string.Equals(guideId, "exp-07-bakelite", StringComparison.Ordinal)
+                || string.Equals(guideId, "exp-11-nano", StringComparison.Ordinal))
+            {
+                StartBenchExperiment(station, guideId);
+                return;
+            }
+
+            activeBenchExperimentId = null;
             ClearTitrationSession();
 
             List<VesselAddition> additions;
             ReactionEnvironment environment;
-            var guideId = ExperimentGuides.Selected == null ? string.Empty : ExperimentGuides.Selected.id;
             var conductometric = string.Equals(guideId, "exp-02-conduct-strong", StringComparison.Ordinal)
                 || string.Equals(guideId, "exp-03-conduct-weak", StringComparison.Ordinal);
             var weakAcid = string.Equals(guideId, "exp-03-conduct-weak", StringComparison.Ordinal);
@@ -1064,6 +1118,101 @@ namespace ChemistryLab.Desktop
                     : conductometric ? "Conductometric titration started · T dispenses NaOH."
                     : batteryAcid ? "Battery acid titration started · T dispenses NaOH."
                     : "HCl titration started · tap/hold T to dispense NaOH."));
+        }
+
+        private void StartBenchExperiment(LabStation station, string experimentId)
+        {
+            List<VesselAddition> additions;
+            ReactionEnvironment environment;
+            if (!vesselAdditions.TryGetValue(station, out additions)
+                || !vesselEnvironments.TryGetValue(station, out environment))
+            {
+                return;
+            }
+
+            ClearTitrationSession();
+            var keepExisting = additions.Count > 0
+                && GetVesselLifecycle(station).CommittedOutcome == null;
+            for (var index = 0; keepExisting && index < additions.Count; index++)
+            {
+                var id = additions[index].ChemicalId;
+                var allowed = experimentId == "exp-07-bakelite"
+                    ? id == "phenol" || id == "formaldehyde" || id == "hydrochloric-acid"
+                    : id == "zinc-sulfate" || id == "sodium-hydroxide";
+                keepExisting = allowed;
+            }
+            if (!keepExisting) additions.Clear();
+            GetVesselLifecycle(station).Reset();
+            environment.Reset(BaselineTemperatureC, .050d);
+            activeBenchExperimentId = experimentId;
+            activeBenchStation = station;
+            currentVesselStation = station;
+            RefreshVesselVisual(station);
+            RefreshOutcome(station);
+            RefreshGuidance();
+            hud.ShowVesselSection();
+            hud.ShowTransient(experimentId == "exp-07-bakelite"
+                ? LabLocalization.Text("Bakelite synthesis · load phenol + formaldehyde and a small HCl catalyst amount, then heat the reaction bench to 80 °C. No burette is used.",
+                    "Bakelite synthesis · load phenol + formaldehyde and a small HCl catalyst amount, then heat the reaction bench to 80 °C. No burette is used.")
+                : LabLocalization.Text("ZnO preparation started · load zinc sulfate and NaOH, then heat the precipitate.",
+                    "ZnO preparation started · load zinc sulfate and NaOH, then heat the precipitate."));
+        }
+
+        private bool IsZincCalcinationPending(LabStation station)
+        {
+            if (activeBenchExperimentId != "exp-11-nano" || activeBenchStation != station)
+            {
+                return false;
+            }
+
+            var outcome = GetVesselLifecycle(station).CommittedOutcome;
+            return outcome != null && outcome.Reaction != null
+                && outcome.Reaction.Id == "zinc-hydroxide-precipitation";
+        }
+
+        private bool TryCompleteZincCalcination(LabStation station, ReactionEnvironment environment)
+        {
+            if (!IsZincCalcinationPending(station)
+                || environment.TemperatureC < BenchExperimentModels.ZincOxideCalcinationTemperatureC)
+            {
+                return false;
+            }
+
+            var outcome = GetVesselLifecycle(station).CommittedOutcome;
+            var reaction = new ReactionDefinition(
+                "zinc-oxide-calcination",
+                "Zinc oxide nanoparticle calcination",
+                "zinc-hydroxide",
+                1d,
+                "heat",
+                1d,
+                "Zn(OH)₂(s) → ZnO(s) + H₂O(g)",
+                "ZnO",
+                81.379d,
+                .92f,
+                ReactionEffect.Precipitate,
+                "#EEECE5",
+                0f,
+                false,
+                "The white zinc hydroxide precipitate has dehydrated to fine zinc oxide powder.",
+                "Collect the zinc-containing powder and filtrate as zinc waste.");
+            outcome.EstimatedProductGrams = BenchExperimentModels.ZincOxideMassFromHydroxide(
+                outcome.EstimatedProductGrams);
+            outcome.TheoreticalProductGrams = BenchExperimentModels.ZincOxideMassFromHydroxide(
+                outcome.TheoreticalProductGrams);
+            outcome.Reaction = reaction;
+            outcome.Title = reaction.Name;
+            outcome.Equation = reaction.Equation;
+            outcome.Message = reaction.Observation;
+            outcome.Safety = reaction.Disposal;
+            outcome.DisplayColour = reaction.ProductColour;
+            outcome.Effect = reaction.Effect;
+            outcome.ProductPurity = reaction.YieldFraction;
+            outcome.TemperatureC = environment.TemperatureC;
+            outcome.ConditionSummary = environment.TemperatureC.ToString("0") + " °C · "
+                + (environment.VolumeLitres * 1000d).ToString("0") + " mL · calcined";
+            outcome.CanCollectProduct = true;
+            return true;
         }
 
         public bool IsTitrationActive(LabStation station)
@@ -1317,6 +1466,7 @@ namespace ChemistryLab.Desktop
         public void WashVessels()
         {
             ClearTitrationSession();
+            activeBenchExperimentId = null;
             lastCleanupUnallocatedGrams = 0d;
             foreach (var pair in vesselAdditions)
             {
@@ -3513,6 +3663,50 @@ namespace ChemistryLab.Desktop
             {
                 hud.SetMission(LabLocalization.Text("Dichrometry · continue dispensing K₂Cr₂O₇ with T; C clears the vessel.",
                     "Dichrometry · continue dispensing K₂Cr₂O₇ with T; C clears the vessel."), false);
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(activeBenchExperimentId)
+                && activeBenchStation == currentVesselStation)
+            {
+                var benchOutcome = GetVesselLifecycle(currentVesselStation).CommittedOutcome;
+                if (activeBenchExperimentId == "exp-07-bakelite")
+                {
+                    var complete = benchOutcome != null && benchOutcome.Reaction != null
+                        && benchOutcome.Reaction.Id == "bakelite-condensation";
+                    hud.SetMission(complete
+                        ? LabLocalization.Text("Bakelite resin cured · collect the product or clear the vessel.",
+                            "Bakelite resin cured · collect the product or clear the vessel.")
+                        : LabLocalization.Text("Load phenol + formaldehyde + HCl at the reaction bench; heat to 80 °C.",
+                            "Load phenol + formaldehyde + HCl at the reaction bench; heat to 80 °C."), false);
+                }
+                else if (benchOutcome != null && benchOutcome.Reaction != null
+                    && benchOutcome.Reaction.Id == "zinc-oxide-calcination")
+                {
+                    hud.SetMission(LabLocalization.Text(
+                        "ZnO formed · estimated powder " + benchOutcome.EstimatedProductGrams.ToString("0.000")
+                        + " g · collect or clear the vessel.",
+                        "ZnO formed · estimated powder " + benchOutcome.EstimatedProductGrams.ToString("0.000")
+                        + " g · collect or clear the vessel."), false);
+                }
+                else if (benchOutcome != null && benchOutcome.Reaction != null
+                    && benchOutcome.Reaction.Id == "zinc-hydroxide-precipitation")
+                {
+                    var temperature = vesselEnvironments.ContainsKey(currentVesselStation)
+                        ? vesselEnvironments[currentVesselStation].TemperatureC : BaselineTemperatureC;
+                    hud.SetMission(LabLocalization.Text(
+                        "White Zn(OH)₂ precipitate formed · heat to "
+                        + BenchExperimentModels.ZincOxideCalcinationTemperatureC.ToString("0") + " °C to calcine.",
+                        "White Zn(OH)₂ precipitate formed · heat to "
+                        + BenchExperimentModels.ZincOxideCalcinationTemperatureC.ToString("0") + " °C to calcine.")
+                        + " · " + temperature.ToString("0") + " °C", false);
+                }
+                else
+                {
+                    hud.SetMission(LabLocalization.Text(
+                        "Load ZnSO₄ and NaOH to form Zn(OH)₂, then heat to 180 °C.",
+                        "Load ZnSO₄ and NaOH to form Zn(OH)₂, then heat to 180 °C."), false);
+                }
                 return;
             }
 

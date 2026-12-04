@@ -457,6 +457,17 @@ namespace ChemistryLab.Desktop
                         MinimumConcentrationMolar = 3d,
                         BaseCompletionSeconds = 30f
                     }
+                },
+                {
+                    "bakelite-condensation",
+                    new ReactionConditionProfile
+                    {
+                        ReactionId = "bakelite-condensation",
+                        MinimumTemperatureC = 80f,
+                        MaximumTemperatureC = 160f,
+                        RequiredCatalystId = "hydrochloric-acid",
+                        BaseCompletionSeconds = 24f
+                    }
                 }
             };
 

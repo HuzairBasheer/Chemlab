@@ -1156,6 +1156,9 @@ namespace ChemistryLab.Desktop
             Add(result, "sodium-phosphate", "Na₃PO₄", SpeciesKind.Salt, Sodium, Phosphate);
             Add(result, "calcium-oxide", "CaO", SpeciesKind.BasicOxide, Calcium, null);
             Add(result, "potassium-bromide", "KBr", SpeciesKind.Salt, Potassium, Bromide);
+            Add(result, "phenol", "C₆H₅OH", SpeciesKind.Inert);
+            Add(result, "formaldehyde", "HCHO", SpeciesKind.Inert);
+            Add(result, "zinc-oxide", "ZnO", SpeciesKind.BasicOxide, Zinc, null);
             return result;
         }
 

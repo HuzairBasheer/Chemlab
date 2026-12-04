@@ -26,15 +26,24 @@ namespace ChemistryLab.Desktop
             var severity = text.Contains("cực độc")
                 || text.Contains("nguy hại sinh sản")
                 || text.Contains("reproductive")
+                || text.Contains("carcinogenic")
+                || text.Contains("highly toxic")
                 ? HazardSeverity.Critical
                 : text.Contains("độc")
                   || text.Contains("ăn mòn mạnh")
                   || text.Contains("gây bỏng")
                   || text.Contains("chất oxi hóa")
+                  || text.Contains("toxic")
+                  || text.Contains("corrosive")
+                  || text.Contains("oxidizing")
+                  || text.Contains("oxidising")
                     ? HazardSeverity.Dangerous
                     : text.Contains("có hại")
                       || text.Contains("kích ứng")
                       || text.Contains("dễ cháy")
+                      || text.Contains("harmful")
+                      || text.Contains("irritat")
+                      || text.Contains("flammable")
                         ? HazardSeverity.Caution
                         : HazardSeverity.None;
             return new ChemicalHazardAssessment
@@ -392,6 +401,16 @@ namespace ChemistryLab.Desktop
             if (leadWarning.Severity != HazardSeverity.Critical)
             {
                 throw new InvalidOperationException("Toxic chemical warning validation failed.");
+            }
+
+            var phenolWarning = ChemicalHazardClassifier.Classify(
+                DesktopChemistryDatabase.GetChemical("phenol"));
+            var formaldehydeWarning = ChemicalHazardClassifier.Classify(
+                DesktopChemistryDatabase.GetChemical("formaldehyde"));
+            if (phenolWarning.Severity != HazardSeverity.Dangerous
+                || formaldehydeWarning.Severity != HazardSeverity.Critical)
+            {
+                throw new InvalidOperationException("Bakelite reagent warning validation failed.");
             }
 
             var studentMode = DesktopLabGame.StudentMode;

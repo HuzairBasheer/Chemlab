@@ -113,7 +113,22 @@ namespace ChemistryLab.Desktop
                     119.002, "2,75 g/cm³", "734 °C", "1.435 °C",
                     "White crystals", "Highly soluble in water",
                     "Low risk at laboratory quantities", "Keep dry and away from strong oxidizers", "Identify Br⁻ with AgNO₃",
-                    "#ECEBE4", 0f, 0.35f, false)
+                    "#ECEBE4", 0f, 0.35f, false),
+                C("phenol", "Phenol", "C₆H₅OH", ChemicalPhase.Solid, ChemicalModelKind.Crystals,
+                    94.11, "1,07 g/cm³", "40,5 °C", "181,7 °C",
+                    "Colourless crystals that may turn pink on exposure to air", "Soluble in water; miscible with ethanol",
+                    "Toxic and corrosive; absorbed through skin", "Use gloves and goggles; handle only in a fume hood",
+                    "Phenol-formaldehyde condensation polymerisation", "#E9E3D6", 0f, 0.34f, false),
+                C("formaldehyde", "Formaldehyde (HCHO equivalent)", "HCHO", ChemicalPhase.Liquid, ChemicalModelKind.Liquid,
+                    30.026, "1,08 g/mL · 37% formalin", "−92 °C · pure", "−19 °C · pure",
+                    "Clear formalin solution; loaded grams represent HCHO content", "Miscible with water",
+                    "Toxic; carcinogenic; vapour irritates eyes and airways", "Keep sealed and handle only in a fume hood",
+                    "React with phenol to prepare a phenol-formaldehyde resin", "#D7E4E0", 0f, 0.55f, true),
+                C("zinc-oxide", "Zinc oxide", "ZnO", ChemicalPhase.Solid, ChemicalModelKind.Powder,
+                    81.379, "5,61 g/cm³", "1.975 °C", "Sublimes",
+                    "Fine white powder", "Insoluble in water; dissolves in acids and strong alkali",
+                    "Dust may irritate eyes and airways; harmful to aquatic life", "Avoid dust; collect zinc-containing waste",
+                    "Product of zinc hydroxide calcination and semiconductor material", "#EEECE5", 0f, 0.28f, false)
             };
         }
 
@@ -195,7 +210,17 @@ namespace ChemistryLab.Desktop
                     "The solid expands, forming a white suspension and releasing substantial heat.", "Wear goggles and gloves; allow to cool completely before handling."),
                 R("carbonate-nitric", "Nitric acid and calcium carbonate", "calcium-carbonate", 1d, "nitric-acid", 2d,
                     "CaCO₃ + 2HNO₃ → Ca(NO₃)₂ + CO₂↑ + H₂O", "CO₂", 44.009, .90f, ReactionEffect.Gas, "#DDEBEC", 3f, true,
-                    "CO₂ bubbles form as the solid gradually dissolves.", "Work in a fume hood; collect the nitrate solution separately.")
+                    "CO₂ bubbles form as the solid gradually dissolves.", "Work in a fume hood; collect the nitrate solution separately."),
+                R("bakelite-condensation", "Bakelite resin condensation", "phenol", 1d, "formaldehyde", 1d,
+                    "n C₆H₅OH + n HCHO → (C₇H₆O)ₙ + n H₂O", "(C₇H₆O)ₙ", 106.124, .78f,
+                    ReactionEffect.Precipitate, "#76503B", 0f, false,
+                    "The warmed mixture thickens and cures into a dark phenol-formaldehyde resin.",
+                    "Allow the resin to cool; collect uncured mixture and washings as chemical waste."),
+                R("zinc-hydroxide-precipitation", "Zinc hydroxide precipitation", "zinc-sulfate", 1d, "sodium-hydroxide", 2d,
+                    "ZnSO₄ + 2NaOH → Zn(OH)₂↓ + Na₂SO₄", "Zn(OH)₂", 99.396, .92f,
+                    ReactionEffect.Precipitate, "#F0EFE9", 0f, false,
+                    "A white gelatinous zinc hydroxide precipitate forms before calcination.",
+                    "Collect zinc-containing solids and filtrate as zinc waste.")
             };
         }
 

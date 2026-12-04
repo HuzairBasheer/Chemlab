@@ -2634,6 +2634,16 @@ namespace ChemistryLab.Desktop
                 else DispatchAmount(1f);
             }
 
+            if (DesktopLabGame.StudentMode && Input.GetKeyDown(KeyCode.Comma))
+            {
+                DispatchAmount(-1f);
+            }
+
+            if (DesktopLabGame.StudentMode && Input.GetKeyDown(KeyCode.Period))
+            {
+                DispatchAmount(1f);
+            }
+
             if (Input.GetKeyDown(KeyCode.PageUp))
             {
                 DispatchTemperatureStep(1f);

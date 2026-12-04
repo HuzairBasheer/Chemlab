@@ -1129,7 +1129,9 @@ namespace ChemistryLab.Desktop
             selectedNameText.text = DisplaySynthesizedText(chemical.Name) + " · " + chemical.PhaseLabel;
             selectedDetailsText.text =
                 LabLocalization.Text("AMOUNT\n", "AMOUNT\n")
-                + amountGrams.ToString("0.#") + LabLocalization.Text(" g  ·  [ / ] to adjust\n\n", " g  ·  [ / ] to adjust\n\n")
+                + amountGrams.ToString("0.#") + LabLocalization.Text(
+                    DesktopLabGame.StudentMode ? " g  ·  , / . adjust · Shift = 0.1 g\n\n" : " g  ·  [ / ] to adjust\n\n",
+                    DesktopLabGame.StudentMode ? " g  ·  , / . adjust · Shift = 0.1 g\n\n" : " g  ·  [ / ] to adjust\n\n")
                 + LabLocalization.Text("CLASS\n", "CLASS\n") + DisplayFamily(chemical.FamilyLabel) + "\n\n"
                 + LabLocalization.Text("MOLAR MASS\n", "MOLAR MASS\n") + chemical.MolarMass.ToString("0.000") + " g/mol\n\n"
                 + LabLocalization.Text("DENSITY\n", "DENSITY\n") + chemical.Density + "\n\n"
@@ -2196,6 +2198,14 @@ namespace ChemistryLab.Desktop
             {
                 hint.text = LabLocalization.Text("T: dispense dichromate · C: clear vessel · Shift+T: x5",
                     "T: dispense dichromate · C: clear vessel · Shift+T: x5");
+            }
+            else if (vesselAimed && ExperimentGuides.Selected != null
+                && (ExperimentGuides.Selected.id == "exp-07-bakelite"
+                    || ExperimentGuides.Selected.id == "exp-11-nano"))
+            {
+                var loadHint = DesktopLabGame.StudentMode ? "F LOAD" : "E STAGE/LOAD";
+                var experimentHint = "N START · " + loadHint + " · R HEAT · C COLLECT/CLEAR · ESC";
+                hint.text = LabLocalization.Text(experimentHint, experimentHint);
             }
             else if (displayedConductometricSession != null)
             {
